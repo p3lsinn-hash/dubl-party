@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0B0916">
+  <title>ДУБЛЬ! — вечеринка озвучки</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF6B4A'/%3E%3Cpath d='M22 14v36h10c9 0 15-6.5 15-18s-6-18-15-18H22zm9 8h2c4.5 0 7 3.3 7 10s-2.5 10-7 10h-2V22z' fill='%230B0916'/%3E%3Ccircle cx='48' cy='46' r='5' fill='%23FFD166'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-screen="menu">
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19.5 12 8 5.2z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 19.5c.5-3.2 2.8-5.2 6.2-5.2s5.7 2 6.2 5.2"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.3c2.6.2 4.2 1.9 4.7 4.6"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 5-5m-5 5-5-5M4 20h16"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16m0 0-6-6m6 6-6 6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M20 12H4m0 0 6-6m-6 6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9a7 7 0 0 1 11.5-2L20 12M4 12l2.4 5a7 7 0 0 0 11.5-2"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M18 14l3 3-3 3M3 17h3c1.5 0 2.7-.8 3.8-2M14.2 9c1.1-1.2 2.3-2 3.8-2h3M18 4l3 3-3 3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5l2 6.6 6.5 1.9-6.5 1.9-2 6.6-2-6.6L3.5 11l6.5-1.9 2-6.6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3L2.8 9.5l6.4-.9L12 2.8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<div class="ambient" aria-hidden="true">
+  <div class="ambient-grid"></div>
+  <div class="ambient-blob blob-a"></div>
+  <div class="ambient-blob blob-b"></div>
+  <div class="ambient-blob blob-c"></div>
+</div>
+
+<main id="app">
+
+  <!-- ============================== ГЛАВНОЕ МЕНЮ ============================== -->
+  <section id="screen-menu" class="screen screen-menu active">
+    <header class="menu-top">
+      <a class="brand-mini" href="#" id="brand-home" aria-label="ДУБЛЬ! — на главную">
+        <span class="brand-mark">Д!</span><span>ДУБЛЬ!</span>
+      </a>
+      <nav class="menu-nav">
+        <button class="chip-btn" id="menu-library-btn"><svg class="ico"><use href="#i-folder"></use></svg><span>Библиотека</span><span class="chip-count" id="menu-lib-count">0</span></button>
+        <button class="chip-btn" id="menu-howto-btn"><svg class="ico"><use href="#i-info"></use></svg><span>Как играть</span></button>
+        <button class="profile-chip" id="profile-btn"><span class="avatar" id="menu-avatar">И</span><span class="profile-name" id="menu-name">Игрок</span></button>
+      </nav>
+    </header>
+
+    <div class="menu-hero">
+      <div class="hero-copy">
+        <div class="kicker"><span class="kicker-dot"></span> ВЕЧЕРИНКА ОЗВУЧКИ · LAN / RADMIN VPN</div>
+        <h1 class="logo" aria-label="ДУБЛЬ!">ДУБЛЬ<span class="logo-bang">!</span></h1>
+        <p class="hero-tagline">Один экран. Море ролей.<br><em>Твой голос решает всё.</em></p>
+        <p class="hero-sub">Импортируй ZIP с GameBanana или свой ролик — игра сама нарежет его на сцены, разделит реплики между игроками и сведёт совместный дубль в готовое видео.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-xl btn-mode" id="btn-solo">
+            <span class="btn-icon"><svg class="ico"><use href="#i-play"></use></svg></span>
+            <span class="btn-mode-text"><strong>Solo Play</strong><small>Один за всех героев</small></span>
+            <svg class="ico btn-arrow"><use href="#i-arrow-right"></use></svg>
+          </button>
+          <button class="btn btn-secondary btn-xl btn-mode" id="btn-multi">
+            <span class="btn-icon"><svg class="ico"><use href="#i-users"></use></svg></span>
+            <span class="btn-mode-text"><strong>Multiplayer</strong><small>2–6 голосов по сети</small></span>
+            <svg class="ico btn-arrow"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </div>
+        <div class="hero-meta">
+          <span class="meta-item"><svg class="ico"><use href="#i-wifi"></use></svg><span>Сервер: <b id="menu-net">проверяем…</b></span></span>
+          <span class="meta-item"><svg class="ico"><use href="#i-mic"></use></svg><span>Микрофон: <b id="menu-mic">проверим в игре</b></span></span>
+        </div>
+      </div>
+
+      <div class="hero-stage" aria-hidden="true">
+        <div class="stage-glow"></div>
+        <div class="stage-sun"></div>
+        <div class="stage-ring ring-a"></div>
+        <div class="stage-ring ring-b"></div>
+
+        <div class="film-card card-a">
+          <div class="film-thumb">
+            <div class="film-fallback"></div>
+            <img id="menu-hero-img" alt="">
+            <span class="film-badge">ПРЕМЬЕРА</span>
+            <span class="film-time" id="menu-hero-duration">0:24</span>
+            <span class="film-play"><svg class="ico"><use href="#i-play"></use></svg></span>
+          </div>
+          <div class="film-caption">
+            <div><small>СЕГОДНЯ НА ЭКРАНЕ</small><b id="menu-hero-pack">Космический рейс</b></div>
+            <span class="film-rating">ТВОЙ ДУБЛЬ</span>
+          </div>
+        </div>
+
+        <div class="film-card card-b">
+          <div class="card-b-top"><span class="rec-dot"></span> ЗАПИСЬ</div>
+          <div class="mini-wave">
+            <i style="height:22%"></i><i style="height:48%"></i><i style="height:78%"></i><i style="height:40%"></i><i style="height:92%"></i><i style="height:55%"></i><i style="height:30%"></i><i style="height:70%"></i><i style="height:100%"></i><i style="height:62%"></i><i style="height:35%"></i><i style="height:82%"></i><i style="height:46%"></i><i style="height:24%"></i>
+          </div>
+          <div class="card-b-bottom"><span>00:04</span><span>ТВОЯ РЕПЛИКА</span></div>
+        </div>
+
+        <div class="role-sticker sticker-a"><span class="sticker-num">01</span> Звезда</div>
+        <div class="role-sticker sticker-b"><span class="sticker-num">02</span> Шторм</div>
+        <div class="role-sticker sticker-c"><span class="sticker-num">03</span> Комета</div>
+        <div class="stage-burst"><span>МОТОР!</span></div>
+        <div class="stage-spark spark-a"><svg><use href="#i-sparkle"></use></svg></div>
+        <div class="stage-spark spark-b"><svg><use href="#i-sparkle"></use></svg></div>
+        <div class="stage-spark spark-c"><svg><use href="#i-star"></use></svg></div>
+      </div>
+    </div>
+
+    <footer class="menu-footer">
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-track">
+          <span>САМ СЕБЕ РЕЖИССЁР</span><i></i><span>САМ СЕБЕ АКТЁР</span><i></i><span>ОДИН ДУБЛЬ — И ТЫ ЛЕГЕНДА</span><i></i><span>ЗАПИСАЛИ · СВЕЛИ · ПОКАЗАЛИ</span><i></i>
+          <span>САМ СЕБЕ РЕЖИССЁР</span><i></i><span>САМ СЕБЕ АКТЁР</span><i></i><span>ОДИН ДУБЛЬ — И ТЫ ЛЕГЕНДА</span><i></i><span>ЗАПИСАЛИ · СВЕЛИ · ПОКАЗАЛИ</span><i></i>
+        </div>
+      </div>
+      <span class="menu-version">v1.0 · локальная вечеринка озвучки</span>
+    </footer>
+  </section>
+
+  <!-- ============================== SOLO PLAY ============================== -->
+  <section id="screen-solo" class="screen page-screen">
+    <header class="page-head">
+      <button class="back-btn" id="solo-back-btn"><svg class="ico"><use href="#i-arrow-left"></use></svg><span>Меню</span></button>
+      <div class="page-head-center"><span class="mode-badge solo">SOLO PLAY</span></div>
+      <button class="profile-chip js-profile-chip"><span class="avatar js-avatar">И</span><span class="profile-name js-profile-name">Игрок</span></button>
+    </header>
+
+    <div class="solo-layout">
+      <div class="solo-main">
+        <div class="page-title-row">
+          <div>
+            <div class="kicker">ОДИНОЧНЫЙ ДУБЛЬ</div>
+            <h2>Один за всех героев</h2>
+          </div>
+          <p>Выбери материал и настрой роли. Игра сама подскажет, когда и за кого говорить, а в конце соберёт готовое видео с твоим голосом.</p>
+        </div>
+
+        <div class="panel pack-panel" id="solo-pack-panel"></div>
+
+        <div class="panel config-panel">
+          <div class="panel-head">
+            <h3>Настройки дубля</h3>
+            <span class="muted" id="solo-summary">Пак не выбран</span>
+          </div>
+          <div class="config-grid">
+            <div class="config-block" id="solo-roles-block">
+              <label id="solo-roles-label">Сколько ролей</label>
+              <div class="segmented" id="solo-roles" role="group" aria-label="Количество ролей"></div>
+              <small id="solo-roles-note">Ты озвучишь их все — по очереди. Подсказки появятся на экране съёмки.</small>
+            </div>
+            <div class="config-block hidden" id="solo-keep-block">
+              <label>Оригинальный звук</label>
+              <label class="switch-row">
+                <input type="checkbox" id="solo-keep" checked>
+                <span class="switch"></span>
+                <span>Оставить тихий фон (10%)</span>
+              </label>
+              <small>Если выключить, в дубле останутся только голоса.</small>
+            </div>
+            <div class="config-block hidden" id="solo-subtitle-block">
+              <label for="solo-subtitle-lang">Перевод субтитров</label>
+              <select class="text-input subtitle-select" id="solo-subtitle-lang" aria-label="Язык субтитров"></select>
+              <small id="solo-subtitle-note">Выбери язык — реплики переведутся, оригинал можно вернуть.</small>
+            </div>
+          </div>
+          <div class="config-block scenes-block">
+            <div class="config-block-head">
+              <label>Сцены <span class="muted" id="solo-scene-count"></span></label>
+              <div class="scene-picker-actions">
+                <button class="link-btn" id="solo-scenes-all">Выбрать все</button>
+                <button class="link-btn" id="solo-scenes-none">Снять все</button>
+              </div>
+            </div>
+            <div class="scene-picker" id="solo-scenes"></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="solo-aside">
+        <div class="panel mic-panel">
+          <div class="panel-head"><h3>Твой голос</h3><span class="status-dot" id="solo-mic-dot"></span></div>
+          <div class="mic-state">
+            <b id="solo-mic-title">Микрофон не проверен</b>
+            <small id="solo-mic-sub">Нажми «Проверить микрофон» и скажи что-нибудь.</small>
+          </div>
+          <div class="mic-meter"><i class="js-mic-level"></i></div>
+          <button class="btn btn-secondary btn-block" id="solo-mic-btn"><svg class="ico"><use href="#i-mic"></use></svg><span>Проверить микрофон</span></button>
+          <div class="aside-divider"></div>
+          <button class="btn btn-primary btn-xl btn-block" id="solo-start-btn" disabled>
+            <span>К ролям</span><svg class="ico"><use href="#i-arrow-right"></use></svg>
+          </button>
+          <p class="aside-note">Совет: надень наушники — так голос из ролика не попадёт в микрофон.</p>
+        </div>
+        <div class="panel steps-panel">
+          <div class="panel-head"><h3>Как это будет</h3></div>
+          <ol class="mini-steps">
+            <li><span>1</span><div><b>Выбери пак</b><small>ZIP с GameBanana, своё видео или демо-ролик.</small></div></li>
+            <li><span>2</span><div><b>Получи роли</b><small>Игра разделит фрагменты на реплики героев.</small></div></li>
+            <li><span>3</span><div><b>Сыграй дубль</b><small>Нажми «Записать» или зажми R (Р) — ролик пойдёт сразу. Дубль можно прослушать и перезаписать.</small></div></li>
+            <li><span>4</span><div><b>Забери премьеру</b><small>Готовый MP4 можно скачать и показать друзьям.</small></div></li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================== MULTIPLAYER: ВХОД ============================== -->
+  <section id="screen-multi" class="screen page-screen">
+    <header class="page-head">
+      <button class="back-btn" id="multi-back-btn"><svg class="ico"><use href="#i-arrow-left"></use></svg><span>Меню</span></button>
+      <div class="page-head-center"><span class="mode-badge multi">MULTIPLAYER</span></div>
+      <button class="profile-chip js-profile-chip"><span class="avatar js-avatar">И</span><span class="profile-name js-profile-name">Игрок</span></button>
+    </header>
+
+    <div class="multi-layout">
+      <div class="multi-intro">
+        <div class="kicker">ИГРА ПО СЕТИ</div>
+        <h2>Соберите компанию<br><em>и устройте озвучку</em></h2>
+        <p>Один игрок создаёт лобби и выбирает материал. Остальные подключаются по коду или ссылке — по локальной сети или Radmin VPN. Каждый берёт свою роль, а игра сводит все голоса в один дубль.</p>
+        <div class="panel radmin-card">
+          <div class="radmin-head"><span class="radmin-icon"><svg class="ico"><use href="#i-wifi"></use></svg></span><div><b>Подключение через Radmin VPN</b><small>Все игроки должны быть в одной сети Radmin</small></div></div>
+          <ol class="radmin-steps">
+            <li><span>1</span>Хост запускает игру и создаёт лобби.</li>
+            <li><span>2</span>Друзья открывают HTTPS-ссылку с Radmin-адреса хоста (при первом входе — «Дополнительно» → «Перейти на сайт»).</li>
+            <li><span>3</span>Или вводят 4-символьный код комнаты вручную.</li>
+          </ol>
+          <div class="copy-field">
+            <span id="multi-radmin-address">Radmin-адрес определяется…</span>
+            <button class="icon-btn" id="copy-radmin-address-btn" title="Скопировать адрес"><svg class="ico"><use href="#i-copy"></use></svg></button>
+          </div>
+        </div>
+        <div class="multi-tips">
+          <div><svg class="ico"><use href="#i-crown"></use></svg><span><b>Хост</b> выбирает пак, сцены и запускает съёмку.</span></div>
+          <div><svg class="ico"><use href="#i-users"></use></svg><span><b>2–6 игроков</b> в одном лобби. Можно играть и вдвоём.</span></div>
+          <div><svg class="ico"><use href="#i-mic"></use></svg><span><b>Наушники</b> — чтобы голоса не попадали в микрофон.</span></div>
+        </div>
+      </div>
+
+      <div class="multi-cards">
+        <div class="panel join-card create-card">
+          <div class="card-number">01</div>
+          <div class="card-icon coral"><svg class="ico"><use href="#i-crown"></use></svg></div>
+          <h3>Создать лобби</h3>
+          <p>Ты — хост. Выбери пак или импортируй ZIP с GameBanana, настрой роли и позови друзей по коду.</p>
+          <div class="you-line"><span class="avatar js-avatar">И</span><span>Играешь как <b class="js-profile-name">Игрок</b></span><button class="link-btn js-edit-profile">изменить</button></div>
+          <button class="btn btn-primary btn-lg btn-block" id="btn-create-room"><span>Создать лобби</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
+        </div>
+        <div class="panel join-card enter-card">
+          <div class="card-number">02</div>
+          <div class="card-icon mint"><svg class="ico"><use href="#i-users"></use></svg></div>
+          <h3>Войти по коду</h3>
+          <p>Введи код комнаты, который прислал хост. Регистрация не нужна.</p>
+          <div class="code-input-row">
+            <input id="join-code-input" class="code-input" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Код комнаты">
+            <button class="btn btn-secondary btn-lg" id="btn-join-room"><span>Войти</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
+          </div>
+          <div class="join-hint" id="join-hint">Код состоит из 4 букв и цифр, например K7MP.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== ЛОББИ ============================== -->
+  <section id="screen-lobby" class="screen page-screen lobby-screen">
+    <header class="page-head">
+      <button class="back-btn" id="lobby-leave-btn"><svg class="ico"><use href="#i-arrow-left"></use></svg><span>Выйти</span></button>
+      <div class="phase-steps" aria-label="Этапы игры">
+        <span class="phase-step active">Лобби</span><i></i><span class="phase-step">Роли</span><i></i><span class="phase-step">Съёмка</span><i></i><span class="phase-step">Премьера</span>
+      </div>
+      <div class="room-chip"><span class="live-dot"></span><span>Комната</span><b id="lobby-code-mini">ABCD</b></div>
+    </header>
+
+    <div class="lobby-layout">
+      <aside class="lobby-side">
+        <div class="invite-card panel">
+          <div class="kicker">КОД КОМНАТЫ</div>
+          <div class="room-code" id="lobby-code">ABCD</div>
+          <p class="invite-help">Друзья вводят код в игре или просто открывают ссылку в браузере.</p>
+          <div class="copy-field">
+            <span id="lobby-link">http://…/?room=ABCD</span>
+            <button class="icon-btn" id="copy-link-btn" title="Скопировать ссылку"><svg class="ico"><use href="#i-copy"></use></svg></button>
+          </div>
+          <div class="copy-field subtle">
+            <span id="lobby-radmin">Radmin VPN: определяется…</span>
+            <button class="icon-btn" id="copy-radmin-btn" title="Скопировать Radmin-адрес"><svg class="ico"><use href="#i-copy"></use></svg></button>
+          </div>
+          <div class="note-box"><svg class="ico"><use href="#i-info"></use></svg><span>Все игроки — в одной сети <b>Radmin VPN</b>. Ссылка ведёт на защищённый HTTPS-адрес, чтобы браузер разрешил микрофон. При первом входе нажмите «Дополнительно» → «Перейти на сайт».</span></div>
+        </div>
+        <div class="panel players-card">
+          <div class="panel-head">
+            <h3>В лобби <span class="muted" id="lobby-players-count">1 / 6</span></h3>
+            <span class="conn-state" id="lobby-conn-state">онлайн</span>
+          </div>
+          <ul class="players-list" id="lobby-players"></ul>
+          <p class="players-hint" id="lobby-players-hint">Позови друзей — им достаточно открыть ссылку выше.</p>
+        </div>
+      </aside>
+
+      <main class="lobby-main">
+        <div class="panel pack-panel" id="lobby-pack-panel"></div>
+
+        <div class="panel config-panel" id="lobby-config-panel">
+          <div class="panel-head">
+            <h3>Настройки игры</h3>
+            <span class="host-only-tag" id="lobby-host-tag">только хост</span>
+          </div>
+          <div class="config-grid">
+            <div class="config-block" id="lobby-roles-block">
+              <label id="lobby-roles-label">Сколько ролей</label>
+              <div class="segmented" id="lobby-roles" role="group" aria-label="Количество ролей"></div>
+              <small id="lobby-roles-note">Если игроков больше, ролей автоматически станет столько же.</small>
+            </div>
+            <div class="config-block hidden" id="lobby-keep-block">
+              <label>Оригинальный звук</label>
+              <label class="switch-row">
+                <input type="checkbox" id="lobby-keep" checked>
+                <span class="switch"></span>
+                <span>Оставить тихий фон (10%)</span>
+              </label>
+              <small>Голоса игроков всегда будут громкими и на первом плане.</small>
+            </div>
+            <div class="config-block hidden" id="lobby-subtitle-block">
+              <label for="lobby-subtitle-lang">Перевод субтитров</label>
+              <select class="text-input subtitle-select" id="lobby-subtitle-lang" aria-label="Язык субтитров"></select>
+              <small id="lobby-subtitle-note">Перевод реплик для всех игроков. Оригинал можно вернуть в любой момент.</small>
+            </div>
+          </div>
+          <div class="config-block scenes-block">
+            <div class="config-block-head">
+              <label>Сцены для озвучки <span class="muted" id="lobby-scene-count"></span></label>
+              <div class="scene-picker-actions" id="lobby-scene-actions">
+                <button class="link-btn" id="lobby-scenes-all">Выбрать все</button>
+                <button class="link-btn" id="lobby-scenes-none">Снять все</button>
+              </div>
+            </div>
+            <div class="scene-picker" id="lobby-scenes"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="lobby-footer panel">
+      <div class="lobby-footer-info" id="lobby-footer-info">Выберите пак, чтобы начать подготовку.</div>
+      <div class="lobby-footer-actions">
+        <span class="wait-host hidden" id="lobby-guest-wait">Хост выбирает пак и настройки…</span>
+        <button class="btn btn-primary btn-xl" id="btn-lobby-start" disabled><span>Раздать роли</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== ВЫБОР РОЛЕЙ ============================== -->
+  <section id="screen-roles" class="screen page-screen roles-screen">
+    <header class="page-head">
+      <button class="back-btn" id="roles-leave-btn"><svg class="ico"><use href="#i-arrow-left"></use></svg><span>Выйти</span></button>
+      <div class="phase-steps" aria-label="Этапы игры">
+        <span class="phase-step done">Лобби</span><i></i><span class="phase-step active">Роли</span><i></i><span class="phase-step">Съёмка</span><i></i><span class="phase-step">Премьера</span>
+      </div>
+      <div class="room-chip"><span class="live-dot"></span><span>Комната</span><b id="roles-room-chip">ABCD</b></div>
+    </header>
+
+    <div class="roles-layout">
+      <div class="roles-head">
+        <div class="roles-heading">
+          <div class="kicker" id="roles-kicker">РАСПРЕДЕЛЕНИЕ РОЛЕЙ</div>
+          <h2 id="roles-title">Кто кем будет?</h2>
+          <p id="roles-subtitle">Выбери свободную роль — или доверь жеребьёвке.</p>
+        </div>
+        <div class="panel mic-inline">
+          <div class="mic-info">
+            <span class="status-dot" id="roles-mic-dot"></span>
+            <div><b id="roles-mic-title">Микрофон не проверен</b><small id="roles-mic-sub">Нажми кнопку и проверь звук</small></div>
+          </div>
+          <div class="mic-meter compact"><i class="js-mic-level"></i></div>
+          <button class="btn btn-secondary btn-sm" id="roles-mic-btn"><svg class="ico"><use href="#i-mic"></use></svg><span>Проверить</span></button>
+        </div>
+      </div>
+
+      <div class="roles-grid" id="roles-grid"></div>
+
+      <div class="roles-footer panel">
+        <div class="roles-summary" id="roles-summary">Загрузка…</div>
+        <div class="roles-actions">
+          <button class="btn btn-secondary" id="roles-fill-btn"><svg class="ico"><use href="#i-check"></use></svg><span>Заполнить пустые</span></button>
+          <button class="btn btn-secondary" id="roles-shuffle-btn"><svg class="ico"><use href="#i-shuffle"></use></svg><span>Перемешать</span></button>
+          <button class="btn btn-primary btn-xl" id="roles-begin-btn"><span>Начать озвучку</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
+          <span class="wait-host hidden" id="roles-guest-wait">Хост запустит сцену, как только все будут готовы.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== СЪЁМОЧНАЯ ПЛОЩАДКА ============================== -->
+  <section id="screen-studio" class="screen screen-studio">
+    <header class="studio-top">
+      <div class="studio-title">
+        <span class="rec-pill" id="studio-rec-pill"><i></i><span>REC</span></span>
+        <div class="studio-title-text"><b id="studio-scene-title">Сцена 1</b><small id="studio-pack-title">…</small></div>
+      </div>
+      <div class="studio-progress" id="studio-progress">Сцена 1 / 4</div>
+      <button class="btn btn-secondary btn-sm" id="studio-exit-btn"><svg class="ico"><use href="#i-x"></use></svg><span>Выйти</span></button>
+    </header>
+
+    <div class="studio-main">
+      <div class="studio-stage-wrap">
+        <div class="studio-stage" id="studio-stage">
+          <video id="studio-video" playsinline muted preload="auto"></video>
+          <video id="studio-line-video" class="studio-line-video hidden" playsinline muted preload="auto"></video>
+          <img id="studio-line-image" class="studio-line-image hidden" alt="">
+          <div class="studio-shade"></div>
+          <div class="studio-hud-top">
+            <span class="hud-pill" id="studio-state-pill">ГОТОВ К ЗАПИСИ</span>
+            <div class="hud-mic"><svg class="ico"><use href="#i-mic"></use></svg><span>МИК</span><div class="hud-mic-bar"><i class="js-mic-level" id="studio-mic-level"></i></div></div>
+          </div>
+          <div class="studio-overlay" id="studio-overlay"></div>
+          <div class="motor-flash" id="motor-flash">МОТОР!</div>
+          <div class="studio-caption" id="studio-caption"></div>
+          <div class="studio-controls hidden" id="studio-controls">
+            <button type="button" class="btn btn-primary btn-sm" id="studio-stop-btn"><span class="stop-square"></span><span>Стоп</span></button>
+            <button type="button" class="btn btn-secondary btn-sm" id="studio-redo-btn"><svg class="ico"><use href="#i-refresh"></use></svg><span>Заново</span></button>
+            <span class="studio-controls-hint"><kbd>R</kbd> / <kbd>Р</kbd> — стоп</span>
+          </div>
+        </div>
+
+        <div class="timeline-panel">
+          <div class="timeline-head">
+            <span>Тайминг реплик</span>
+            <div class="timeline-legend" id="studio-legend"></div>
+          </div>
+          <div class="timeline" id="studio-timeline">
+            <div class="timeline-track" id="studio-track"></div>
+            <div class="timeline-playhead" id="studio-playhead"></div>
+          </div>
+          <div class="timeline-meta">
+            <span id="studio-time">0.0 с</span>
+            <span id="studio-role-hint">Нажми «Записать» или зажми R / Р</span>
+            <span id="studio-duration">0.0 с</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="studio-side">
+        <div class="panel myroles-panel">
+          <div class="panel-head"><h3>Твои роли</h3></div>
+          <div id="studio-myroles" class="myroles-list"></div>
+        </div>
+        <div class="panel cues-panel">
+          <div class="panel-head"><h3>Реплики</h3><span class="muted" id="studio-cues-count"></span></div>
+          <ol class="cues-list" id="studio-cues"></ol>
+        </div>
+        <div class="panel upload-panel">
+          <div class="panel-head"><h3>Голоса сцены</h3><span class="muted" id="studio-upload-count"></span></div>
+          <div class="upload-list" id="studio-upload-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================== ПРЕМЬЕРА СЦЕНЫ ============================== -->
+  <section id="screen-result" class="screen page-screen result-page">
+    <header class="page-head">
+      <button class="back-btn" id="result-leave-btn"><svg class="ico"><use href="#i-arrow-left"></use></svg><span>Выйти</span></button>
+      <div class="phase-steps" aria-label="Этапы игры">
+        <span class="phase-step done">Лобби</span><i></i><span class="phase-step done">Роли</span><i></i><span class="phase-step done">Съёмка</span><i></i><span class="phase-step active">Премьера</span>
+      </div>
+      <div class="room-chip"><span class="live-dot"></span><span>Комната</span><b id="result-room-chip">ABCD</b></div>
+    </header>
+
+    <div class="result-layout">
+      <div class="result-stage">
+        <div class="result-screen">
+          <video id="result-video" controls playsinline preload="auto"></video>
+          <div class="result-badge" id="result-badge">ДУБЛЬ ГОТОВ</div>
+          <div class="result-error hidden" id="result-error">
+            <div class="result-error-icon"><svg class="ico"><use href="#i-zap"></use></svg></div>
+            <h3 id="result-error-title">Сцена не свелась</h3>
+            <p id="result-error-text">Попробуйте переозвучить сцену.</p>
+          </div>
+        </div>
+
+        <div class="result-info panel">
+          <div class="result-heading">
+            <div class="kicker" id="result-kicker">СЦЕНА 1 ИЗ 4</div>
+            <h2 id="result-title">Название сцены</h2>
+            <p id="result-meta">Озвучили: …</p>
+          </div>
+          <div class="result-actions">
+            <a class="btn btn-secondary" id="result-download" download><svg class="ico"><use href="#i-download"></use></svg><span>Скачать MP4</span></a>
+            <button class="btn btn-secondary" id="result-retry-btn"><svg class="ico"><use href="#i-refresh"></use></svg><span>Переозвучить</span></button>
+            <button class="btn btn-primary btn-lg" id="result-next-btn"><span>Следующая сцена</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
+            <span class="wait-host hidden" id="result-wait-host">Ждём хоста — он включит следующую сцену.</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="result-side">
+        <div class="panel">
+          <div class="panel-head"><h3>Озвучили</h3><span class="muted" id="result-cast-count"></span></div>
+          <div id="result-cast" class="cast-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Прогресс дубля</h3></div>
+          <div id="result-scenes" class="result-scenes-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================== ФИНАЛ ============================== -->
+  <section id="screen-finished" class="screen page-screen finished-screen">
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+    <header class="page-head">
+      <button class="back-btn" id="finished-menu-btn"><svg class="ico"><use href="#i-arrow-left"></use></svg><span>В меню</span></button>
+      <div class="page-head-center"><span class="mode-badge finale">ПРЕМЬЕРА</span></div>
+      <div class="room-chip"><span class="live-dot"></span><span>Комната</span><b id="finished-room-chip">ABCD</b></div>
+    </header>
+
+    <div class="finished-wrap">
+      <div class="finished-head">
+        <div class="kicker">ПРЕМЬЕРА СОСТОЯЛАСЬ</div>
+        <h2>Смена окончена!</h2>
+        <p id="finished-subtitle">Все сцены озвучены и сведены. Забирайте шедевры в архив.</p>
+        <div class="finished-stats" id="finished-stats"></div>
+      </div>
+      <div class="finished-grid" id="finished-grid"></div>
+      <div class="finished-actions" id="finished-actions"></div>
+    </div>
+  </section>
+
+  <!-- ============================== МОДАЛ: БИБЛИОТЕКА ============================== -->
+  <div class="modal" id="modal-library" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-xl" role="dialog" aria-modal="true" aria-labelledby="library-title">
+      <header class="modal-head">
+        <div><div class="kicker">БИБЛИОТЕКА</div><h3 id="library-title">Паки и сцены</h3></div>
+        <button class="icon-btn" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="library-toolbar">
+        <button class="btn btn-primary btn-sm" id="lib-upload-zip"><svg class="ico"><use href="#i-upload"></use></svg><span>Загрузить ZIP или видео</span></button>
+        <button class="btn btn-secondary btn-sm" id="lib-gamebanana"><svg class="ico"><use href="#i-link"></use></svg><span>Импорт с GameBanana</span></button>
+        <button class="btn btn-secondary btn-sm" id="lib-demo"><svg class="ico"><use href="#i-sparkle"></use></svg><span>Демо-пак</span></button>
+        <span class="muted library-count" id="lib-count"></span>
+      </div>
+      <div class="library-grid" id="library-grid"></div>
+      <p class="modal-note">Игра хранит паки локально на этом компьютере. Сцены из выбранного пака увидят все игроки лобби.</p>
+    </div>
+  </div>
+
+  <!-- ============================== МОДАЛ: ИМПОРТ ============================== -->
+  <div class="modal" id="modal-import" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="import-title-heading">
+      <header class="modal-head">
+        <div><div class="kicker">НОВЫЙ ПАК</div><h3 id="import-title-heading">Импорт видео</h3></div>
+        <button class="icon-btn" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+      </header>
+
+      <div id="import-form-area">
+        <div class="import-tabs" role="tablist">
+          <button class="import-tab active" data-import-tab="file" role="tab"><svg class="ico"><use href="#i-upload"></use></svg><span>ZIP или видео</span></button>
+          <button class="import-tab" data-import-tab="gb" role="tab"><svg class="ico"><use href="#i-link"></use></svg><span>Ссылка с GameBanana</span></button>
+        </div>
+
+        <div class="import-pane" id="import-pane-file">
+          <div class="dropzone" id="import-dropzone" tabindex="0" role="button">
+            <input type="file" id="import-file-input" accept=".zip,.mp4,.webm,.mov,.mkv,.avi,.m4v" hidden>
+            <span class="dropzone-icon"><svg class="ico"><use href="#i-upload"></use></svg></span>
+            <b>Перетащи сюда ZIP-архив или видео</b>
+            <small>или нажми, чтобы выбрать файл. Внутри ZIP могут быть MP4, WebM, MOV, MKV, AVI. До 800 МБ.</small>
+            <span class="file-chip hidden" id="import-file-name"></span>
+          </div>
+        </div>
+
+        <div class="import-pane hidden" id="import-pane-gb">
+          <label class="field-label" for="gb-url-input">Ссылка на мод GameBanana</label>
+          <div class="gb-url-row">
+            <input class="text-input" id="gb-url-input" placeholder="https://gamebanana.com/mods/12345" spellcheck="false" autocomplete="off">
+            <button class="btn btn-secondary" id="gb-resolve-btn"><svg class="ico"><use href="#i-refresh"></use></svg><span>Проверить</span></button>
+          </div>
+          <p class="field-hint" id="gb-status">Вставь ссылку на страницу мода — игра найдёт ZIP-файлы и скачает выбранный.</p>
+          <div class="gb-result hidden" id="gb-result"></div>
+        </div>
+
+        <div class="import-common">
+          <div class="config-block">
+            <label for="import-title">Название пака <span class="muted">необязательно</span></label>
+            <input class="text-input" id="import-title" placeholder="Например, «Космический рейс»" maxlength="56" autocomplete="off">
+          </div>
+          <div class="config-grid two">
+            <div class="config-block">
+              <label>Длина одной сцены</label>
+              <div class="segmented" id="import-length" role="group" aria-label="Длина сцены">
+                <button type="button" data-length="6" class="active">6 с</button>
+                <button type="button" data-length="8">8 с</button>
+                <button type="button" data-length="10">10 с</button>
+                <button type="button" data-length="12">12 с</button>
+              </div>
+            </div>
+            <div class="config-block">
+              <label>Максимум сцен</label>
+              <div class="segmented" id="import-max" role="group" aria-label="Максимум сцен">
+                <button type="button" data-max="6">6</button>
+                <button type="button" data-max="8">8</button>
+                <button type="button" data-max="10" class="active">10</button>
+                <button type="button" data-max="12">12</button>
+                <button type="button" data-max="16">16</button>
+              </div>
+            </div>
+          </div>
+          <p class="import-note"><svg class="ico"><use href="#i-info"></use></svg><span>Игра сама нарежет видео на сцены 16:9, сделает обложки и найдёт в звуке места для реплик. Если в видео нет звука — реплики распределятся равномерно.</span></p>
+        </div>
+      </div>
+
+      <div class="import-progress hidden" id="import-progress">
+        <div class="progress-head"><b id="import-progress-title">Импортируем…</b><span id="import-progress-percent">0%</span></div>
+        <div class="progress-bar"><i id="import-progress-fill"></i></div>
+        <div class="progress-steps" id="import-progress-steps"></div>
+        <p class="progress-msg" id="import-progress-msg"></p>
+        <div class="import-error hidden" id="import-error"></div>
+      </div>
+
+      <footer class="modal-foot">
+        <button class="btn btn-secondary" id="import-cancel-btn" data-close>Отмена</button>
+        <button class="btn btn-primary" id="import-submit-btn"><svg class="ico"><use href="#i-zap"></use></svg><span>Импортировать</span></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============================== МОДАЛ: ПРОФИЛЬ ============================== -->
+  <div class="modal" id="modal-profile" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="profile-heading">
+      <header class="modal-head">
+        <div><div class="kicker">ПРОФИЛЬ</div><h3 id="profile-heading">Как тебя объявить?</h3></div>
+        <button class="icon-btn" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="profile-preview">
+        <span class="avatar avatar-xl" id="profile-preview-avatar">И</span>
+        <div><b id="profile-preview-name">Игрок</b><small>Это имя увидят другие игроки в лобби.</small></div>
+      </div>
+      <label class="field-label" for="profile-name-input">Имя или ник</label>
+      <input class="text-input" id="profile-name-input" maxlength="18" placeholder="Например, Аня" autocomplete="off">
+      <label class="field-label">Цвет</label>
+      <div class="color-swatches" id="profile-colors"></div>
+      <footer class="modal-foot">
+        <button class="btn btn-secondary" data-close>Отмена</button>
+        <button class="btn btn-primary" id="profile-save-btn"><svg class="ico"><use href="#i-check"></use></svg><span>Сохранить</span></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============================== МОДАЛ: КАК ИГРАТЬ ============================== -->
+  <div class="modal" id="modal-howto" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="howto-heading">
+      <header class="modal-head">
+        <div><div class="kicker">ИНСТРУКЦИЯ</div><h3 id="howto-heading">Как играть в «ДУБЛЬ!»</h3></div>
+        <button class="icon-btn" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="howto-grid">
+        <div class="howto-card"><span class="howto-num">1</span><h4>Принесите видео</h4><p>Скачайте ZIP с модом на GameBanana или возьмите свой ролик. В игре нажмите «Загрузить ZIP» либо вставьте ссылку на мод — видео распакуется и нарежется на сцены само.</p></div>
+        <div class="howto-card"><span class="howto-num">2</span><h4>Соберите лобби</h4><p>Хост создаёт комнату, друзья подключаются по 4-символьному коду или ссылке. Все должны быть в одной сети Radmin VPN (или одной Wi-Fi / локальной сети).</p></div>
+        <div class="howto-card"><span class="howto-num">3</span><h4>Разберите роли</h4><p>На экране ролей нажмите на свободную карточку, чтобы взять персонажа. Можно брать несколько ролей, если игроков меньше. Хост может перемешать роли или заполнить пустые.</p></div>
+        <div class="howto-card"><span class="howto-num">4</span><h4>Сыграйте дубль</h4><p>Отсчёта нет: нажмите или зажмите кнопку «Записать» (или клавишу R / Р) — ролик сразу пойдёт без звука. Когда загорается плашка «ТВОЯ РЕПЛИКА» с текстом — читайте её или импровизируйте по-своему. Остановить запись можно кнопкой «Стоп», повторным нажатием R / Р или отпусканием после удержания. Перед отправкой дубль можно прослушать и перезаписать.</p></div>
+      </div>
+      <div class="howto-notes">
+        <div><svg class="ico"><use href="#i-mic"></use></svg><span><b>Совет:</b> наденьте наушники и проверьте микрофон на экране ролей. Если микрофона нет, сцена всё равно соберётся — просто без вашего голоса.</span></div>
+        <div><svg class="ico"><use href="#i-wifi"></use></svg><span><b>Radmin VPN:</b> хост запускает игру, а друзья открывают его HTTPS-адрес с портом 3443 (например, <code>https://26.x.x.x:3443</code>) или вводят код комнаты. При первом входе браузер предупредит о самоподписанном сертификате — нажмите «Дополнительно» → «Перейти на сайт», иначе микрофон будет заблокирован.</span></div>
+        <div><svg class="ico"><use href="#i-folder"></use></svg><span><b>GameBanana:</b> подходят моды, у которых есть файлы <code>.zip</code> с видео внутри (MP4, WebM, MOV, MKV, AVI). Архивы RAR и 7z не поддерживаются.</span></div>
+      </div>
+      <footer class="modal-foot">
+        <button class="btn btn-primary" data-close><span>Понятно, играем</span><svg class="ico"><use href="#i-play"></use></svg></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============================== МОДАЛ: ПОДТВЕРЖДЕНИЕ ============================== -->
+  <div class="modal" id="modal-confirm" aria-hidden="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card modal-xs" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">Подтвердить действие?</h3>
+      <p id="confirm-text"></p>
+      <footer class="modal-foot">
+        <button class="btn btn-secondary" id="confirm-cancel-btn">Отмена</button>
+        <button class="btn btn-danger" id="confirm-ok-btn">Подтвердить</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============================== МОДАЛ: ПРОСМОТР ВИДЕО ============================== -->
+  <div class="modal" id="modal-video" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-video-card" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+      <header class="modal-head">
+        <div><div class="kicker">ПРЕМЬЕРА</div><h3 id="video-modal-title">Дубль</h3></div>
+        <button class="icon-btn" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="video-modal-player"><video id="video-modal-el" controls playsinline preload="metadata"></video></div>
+      <footer class="modal-foot">
+        <a class="btn btn-primary" id="video-modal-download" download><svg class="ico"><use href="#i-download"></use></svg><span>Скачать MP4</span></a>
+        <button class="btn btn-secondary" data-close>Закрыть</button>
+      </footer>
+    </div>
+  </div>
+</main>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/library.js"></script>
+<script src="/js/lobby.js"></script>
+<script src="/js/lines.js"></script>
+<script src="/js/studio.js"></script>
+</body>
+</html>
