@@ -57,6 +57,8 @@ const state = {
     jobId: null, pollTimer: null, running: false, done: false, progress: 0,
   },
   libraryCtx: 'menu',
+  libView: { query: '', sort: 'default', favOnly: false },
+  micSettings: { noiseSuppression: true },
   profileDraft: null,
   confirmResolver: null,
   savedSession: null,
@@ -460,6 +462,25 @@ function applyRoomState(roomState) {
   }
 }
 
+function isSpectator() {
+  const room = state.room;
+  if (!room || !Array.isArray(room.players)) return false;
+  const me = room.players.find((p) => p.id === state.playerId);
+  return Boolean(me && me.spectator);
+}
+
+const MIC_SETTINGS_KEY = 'dubl.mic.v1';
+function loadMicSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MIC_SETTINGS_KEY) || 'null');
+    if (raw && typeof raw === 'object') return { noiseSuppression: raw.noiseSuppression !== false };
+  } catch (err) { /* noop */ }
+  return { noiseSuppression: true };
+}
+function saveMicSettings() {
+  try { localStorage.setItem(MIC_SETTINGS_KEY, JSON.stringify(state.micSettings || {})); } catch (err) { /* noop */ }
+}
+
 function cleanupUrlQuery() {
   try {
     if (location.search) history.replaceState(null, '', location.pathname);
@@ -499,6 +520,9 @@ function connectSocket() {
   socket.on('scene:mixing', (payload) => { if (typeof onSceneMixing === 'function') onSceneMixing(payload); });
   socket.on('scene:result', (payload) => { if (typeof onSceneResult === 'function') onSceneResult(payload); });
   socket.on('scene:error', (payload) => { if (typeof onSceneError === 'function') onSceneError(payload); });
+  socket.on('scene:votes', (payload) => handleSceneVotes(payload));
+  socket.on('achievement:unlocked', (payload) => { if (typeof handleAchievementUnlocked === 'function') handleAchievementUnlocked(payload); });
+  socket.on('reaction:show', (payload) => showReactionBubble(payload));
   return socket;
 }
 
@@ -717,8 +741,9 @@ function ensureMic() {
   updateMicUI();
   state.mic.pending = (async () => {
     try {
+      const ns = state.micSettings.noiseSuppression !== false;
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: { echoCancellation: ns, noiseSuppression: ns, autoGainControl: true },
       });
       setupMicPipeline(stream);
       state.mic.status = 'ready';
@@ -766,13 +791,145 @@ async function handleMicButtonClick() {
   }
 }
 
+/* ---------------------------------------------------- голосование, реакции, бейджи */
+function handleSceneVotes(payload) {
+  if (!payload || !state.room) return;
+  const results = Array.isArray(state.room.results) ? state.room.results : [];
+  const result = results.find((r) => r && Number(r.index) === Number(payload.index));
+  if (result) {
+    result.votes = payload.votes || {};
+    result.voteTally = payload.tally || {};
+  }
+  if (typeof renderResultVotes === 'function' && state.screen === 'result') renderResultVotes();
+}
+
+function handleAchievementUnlocked(payload) {
+  if (!payload || !payload.achievement) return;
+  if (payload.playerId !== state.playerId) return;
+  const title = payload.achievement.title || 'Достижение';
+  toast(`Достижение: ${title}`, 'success', 6000);
+}
+
+async function openAchievementsModal() {
+  const modal = $('#modal-achievements');
+  const grid = $('#achievements-grid');
+  const statsEl = $('#achievements-stats');
+  const title = $('#achievements-title');
+  if (title) title.textContent = `Бейджи: ${state.profile.name}`;
+  if (grid) grid.innerHTML = '<div class="ach-empty">Загружаем…</div>';
+  if (statsEl) statsEl.innerHTML = '';
+  openModal('modal-achievements');
+  try {
+    const res = await fetch(`/api/achievements?name=${encodeURIComponent(state.profile.name)}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Не удалось загрузить достижения');
+    const ach = data.achievements || { stats: {}, items: [] };
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <span class="stat-chip">${icon('mic')}Реплик записано: <b>${ach.stats.lines || 0}</b></span>
+        <span class="stat-chip">${icon('film')}Сцен озвучено: <b>${ach.stats.scenes || 0}</b></span>`;
+    }
+    if (grid) {
+      grid.innerHTML = (ach.items || []).map((a) => `
+        <div class="ach-card${a.unlocked ? ' unlocked' : ''}">
+          <span class="ach-icon">${icon(a.icon || 'star')}</span>
+          <div class="ach-text"><b>${esc(a.title)}</b><small>${esc(a.hint)}</small></div>
+          ${a.unlocked ? `<span class="ach-mark">${icon('check')}<span>Получено</span></span>` : `<span class="ach-lock">${icon('lock')}</span>`}
+        </div>`).join('');
+    }
+  } catch (err) {
+    if (grid) grid.innerHTML = `<div class="ach-empty">${esc(err.message || 'Не удалось загрузить достижения')}</div>`;
+  }
+}
+
+const REACTION_EMOJI = { like: '👍', fire: '🔥', laugh: '😂', wow: '😮', clap: '👏', heart: '❤️' };
+let reactionAudioCtx = null;
+
+function playReactionSound(kind) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!reactionAudioCtx) reactionAudioCtx = new AC();
+    const ctx = reactionAudioCtx;
+    if (ctx.state === 'suspended') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+    const now = ctx.currentTime + 0.01;
+    const tones = {
+      like: [523, 659, 784], fire: [392, 523], laugh: [523, 494, 440, 392],
+      wow: [330, 494], heart: [440, 554, 659], clap: [],
+    };
+    const seq = tones[kind] || tones.like;
+    seq.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = kind === 'fire' ? 'sawtooth' : 'triangle';
+      osc.frequency.value = freq;
+      const t = now + i * 0.08;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.1, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+    if (kind === 'clap') {
+      for (let i = 0; i < 3; i += 1) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 900 + i * 140;
+        const t = now + i * 0.09;
+        gain.gain.setValueAtTime(0.05, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.06);
+      }
+    }
+  } catch (err) { /* звук не критичен */ }
+}
+
+function showReactionBubble(data) {
+  if (!data || !data.kind) return;
+  const layer = $('#reaction-layer');
+  if (!layer) return;
+  const emoji = REACTION_EMOJI[data.kind] || '✨';
+  const el = document.createElement('div');
+  el.className = 'reaction-bubble';
+  el.style.setProperty('--reaction-color', data.color || '#ffd166');
+  el.style.left = `${10 + Math.random() * 76}%`;
+  el.innerHTML = `<span class="reaction-emoji">${emoji}</span><span class="reaction-name">${esc(data.name || 'Игрок')}</span>`;
+  layer.appendChild(el);
+  setTimeout(() => { try { el.remove(); } catch (err) { /* noop */ } }, 2400);
+  playReactionSound(data.kind);
+}
+
 /* ------------------------------------------------------------ инициализация ядра */
 function initCore() {
   state.profile = loadProfile();
   state.soloSettings = loadSoloSettings();
+  state.micSettings = loadMicSettings();
   state.savedSession = readSession();
   updateProfileUI();
   updateMicUI();
+  const noiseToggleInit = $('#studio-noise-suppress');
+  if (noiseToggleInit) noiseToggleInit.checked = state.micSettings.noiseSuppression !== false;
+
+  const achBtn = $('#menu-achievements-btn');
+  if (achBtn) achBtn.addEventListener('click', openAchievementsModal);
+  const reactionBarEl = $('#reaction-bar');
+  if (reactionBarEl) {
+    reactionBarEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-reaction]');
+      if (!btn) return;
+      const kind = btn.dataset.reaction;
+      const socket = state.socket;
+      if (socket && socket.connected && state.room) {
+        socket.emit('reaction:send', { kind });
+      } else {
+        showReactionBubble({ kind, name: state.profile.name, color: state.profile.color });
+      }
+    });
+  }
 
   document.addEventListener('click', (event) => {
     const closer = event.target.closest && event.target.closest('[data-close]');

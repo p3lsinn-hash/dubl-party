@@ -1369,6 +1369,7 @@ function cleanupDubTake() {
   dt.aborted = true;
   dt.attempt += 1;
   abortDubRecording(dt);
+  revokeDubEffectUrl(dt);
   if (dt.previewUrl) {
     try { URL.revokeObjectURL(dt.previewUrl); } catch (err) { /* noop */ }
     dt.previewUrl = null;
@@ -1544,6 +1545,10 @@ function startDubLineStudio(payload) {
     shiftMs: 0,
     wave: null,
     waveToken: 0,
+    effect: 'none',
+    effectAudioUrl: null,
+    rawBuffer: null,
+    effectToken: 0,
     chunks: [],
     recordedBlob: null,
     previewUrl: null,
@@ -1599,6 +1604,10 @@ function showDubLine(dt, index) {
   dt.shiftMs = 0;
   dt.wave = null;
   dt.waveToken = (dt.waveToken || 0) + 1;
+  dt.effect = 'none';
+  dt.effectToken = (dt.effectToken || 0) + 1;
+  dt.rawBuffer = null;
+  revokeDubEffectUrl(dt);
   const cue = dt.ownCues[index];
   if (!cue) return;
   dt.currentIndex = index;
@@ -1724,8 +1733,13 @@ function renderDubReviewOverlay(dt) {
           <span class="shift-hint">или потяни волну мышкой</span>
         </div>
       </div>
-      <audio class="review-audio" id="dub-review-audio" controls src="${esc(dt.previewUrl || '')}"></audio>
+      <div class="effect-row" id="dub-effect-row" role="group" aria-label="Голосовой эффект">
+        <span class="effect-title">Голос</span>
+        ${VOICE_EFFECTS.map((eff) => `<button type="button" class="effect-chip${eff.id === (dt.effect || 'none') ? ' active' : ''}" data-line-action="effect" data-effect="${eff.id}">${eff.name}</button>`).join('')}
+      </div>
+      <audio class="review-audio" id="dub-review-audio" controls src="${esc(dt.effectAudioUrl || dt.previewUrl || '')}"></audio>
       <div class="review-meta">Длительность: ${fmtSec(dt.recordedDuration)} · реплика ${dt.currentIndex + 1} из ${dt.ownCues.length}</div>
+      <div class="review-hotkeys">← / → — сдвиг · Пробел — прослушать</div>
       <div class="review-actions">
         <button type="button" class="btn btn-secondary" data-line-action="rerecord">${icon('refresh')}<span>Перезаписать</span></button>
         <button type="button" class="btn btn-primary btn-xl" data-line-action="send">${icon('check')}<span>Отправить и далее</span></button>
@@ -1737,6 +1751,129 @@ function renderDubReviewOverlay(dt) {
 }
 
 /* ------------------------------------- волны, оценка совпадения и сдвиг записи */
+
+const VOICE_EFFECTS = [
+  { id: 'none', name: 'Обычный' },
+  { id: 'radio', name: 'Телефон' },
+  { id: 'deep', name: 'Демон' },
+  { id: 'chipmunk', name: 'Бурундук' },
+  { id: 'robot', name: 'Робот' },
+  { id: 'echo', name: 'Эхо' },
+  { id: 'stadium', name: 'Стадион' },
+];
+
+function revokeDubEffectUrl(dt) {
+  if (dt && dt.effectAudioUrl) {
+    try { URL.revokeObjectURL(dt.effectAudioUrl); } catch (err) { /* noop */ }
+    dt.effectAudioUrl = null;
+  }
+}
+
+/** Кодирует AudioBuffer в WAV (PCM 16 бит) — для предпросмотра эффектов голоса. */
+function encodeWavBlob(buffer) {
+  const chs = buffer.numberOfChannels;
+  const len = buffer.length;
+  const sr = buffer.sampleRate;
+  const blockAlign = chs * 2;
+  const dataSize = len * blockAlign;
+  const ab = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(ab);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i += 1) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); writeStr(8, 'WAVE');
+  writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, chs, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * blockAlign, true); view.setUint16(32, blockAlign, true); view.setUint16(34, 16, true);
+  writeStr(36, 'data'); view.setUint32(40, dataSize, true);
+  let off = 44;
+  const chData = [];
+  for (let c = 0; c < chs; c += 1) chData.push(buffer.getChannelData(c));
+  for (let i = 0; i < len; i += 1) {
+    for (let c = 0; c < chs; c += 1) {
+      const s = Math.max(-1, Math.min(1, chData[c][i]));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      off += 2;
+    }
+  }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+
+/** Предпрослушивание дубля с выбранным голосовым эффектом (офлайн-рендер в браузере). */
+async function renderDubEffectPreview(dt) {
+  if (!dt) return;
+  const effect = dt.effect || 'none';
+  if (effect === 'none' || !dt.recordedBlob) {
+    revokeDubEffectUrl(dt);
+    const el = $('#dub-review-audio');
+    if (el) {
+      el.src = dt.previewUrl || '';
+      try { el.load(); } catch (err) { /* noop */ }
+    }
+    return;
+  }
+  const token = (dt.effectToken || 0) + 1;
+  dt.effectToken = token;
+  try {
+    const ctx = getStudioAudioContext();
+    if (!ctx) return;
+    if (!dt.rawBuffer) {
+      const ab = await dt.recordedBlob.arrayBuffer();
+      dt.rawBuffer = await ctx.decodeAudioData(ab);
+    }
+    if (state.dubTake !== dt || dt.effectToken !== token || dt.effect !== effect) return;
+    const raw = dt.rawBuffer;
+    const sr = raw.sampleRate;
+    const rate = effect === 'deep' ? 0.82 : effect === 'chipmunk' ? 1.32 : 1;
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OfflineCtx(2, Math.ceil(raw.length / rate) + Math.round(sr * 0.7), sr);
+    const src = off.createBufferSource();
+    src.buffer = raw;
+    src.playbackRate.value = rate;
+    let node = src;
+    if (effect === 'radio') {
+      const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 350;
+      const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+      node.connect(hp); node = hp; node.connect(lp); node = lp;
+    } else if (effect === 'robot') {
+      const bp = off.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.9;
+      const vca = off.createGain(); vca.gain.value = 0.55;
+      const lfo = off.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 32;
+      const lfoGain = off.createGain(); lfoGain.gain.value = 0.45;
+      lfo.connect(lfoGain); lfoGain.connect(vca.gain); lfo.start(0);
+      node.connect(bp); bp.connect(vca); node = vca;
+    } else if (effect === 'echo' || effect === 'stadium') {
+      const delay = off.createDelay(1); delay.delayTime.value = effect === 'echo' ? 0.14 : 0.12;
+      const fb = off.createGain(); fb.gain.value = effect === 'echo' ? 0.35 : 0.3;
+      const wet = off.createGain(); wet.gain.value = 0.45;
+      node.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet);
+      const dry = off.createGain(); dry.gain.value = 1;
+      const sink = off.createGain();
+      node.connect(dry); dry.connect(sink); wet.connect(sink);
+      if (effect === 'stadium') {
+        const delay2 = off.createDelay(1); delay2.delayTime.value = 0.24;
+        const wet2 = off.createGain(); wet2.gain.value = 0.25;
+        sink.connect(delay2); delay2.connect(wet2); wet2.connect(sink);
+      }
+      node = sink;
+    }
+    node.connect(off.destination);
+    const rendered = await off.startRendering();
+    if (state.dubTake !== dt || dt.effectToken !== token || dt.effect !== effect) return;
+    revokeDubEffectUrl(dt);
+    dt.effectAudioUrl = URL.createObjectURL(encodeWavBlob(rendered));
+    const el = $('#dub-review-audio');
+    if (el) {
+      el.src = dt.effectAudioUrl;
+      try { el.load(); } catch (err) { /* noop */ }
+    }
+  } catch (err) { /* предпросмотр не критичен */ }
+}
+
+function setDubEffect(dt, effectId) {
+  if (!dt || state.dubTake !== dt || dt.phase !== 'review') return;
+  const known = VOICE_EFFECTS.some((e) => e.id === effectId);
+  dt.effect = known ? effectId : 'none';
+  $$('#dub-effect-row .effect-chip').forEach((btn) => btn.classList.toggle('active', btn.dataset.effect === dt.effect));
+  renderDubEffectPreview(dt);
+}
 
 function getStudioAudioContext() {
   if (!state.audioCtx) {
@@ -2408,6 +2545,10 @@ function onDubRecorderStopped(dt, attempt) {
   dt.shiftMs = 0;
   dt.wave = null;
   dt.waveToken = (dt.waveToken || 0) + 1;
+  dt.effect = 'none';
+  dt.effectToken = (dt.effectToken || 0) + 1;
+  dt.rawBuffer = null;
+  revokeDubEffectUrl(dt);
   dt.phase = 'review';
   dt.overlayKind = 'review';
   if (dt.previewUrl) {
@@ -2452,10 +2593,17 @@ async function uploadDubTake(dt) {
   }
   setStatePill('ОТПРАВКА', '');
   try {
+    let matchScore = '';
+    if (dt.wave && dt.wave.state === 'ready' && dt.wave.orig && dt.wave.dub) {
+      const sc = computeDubMatchScore(dt.wave, Number(dt.shiftMs) || 0);
+      if (sc !== null) matchScore = String(sc);
+    }
     const form = new FormData();
     form.append('playerId', state.playerId);
     form.append('token', dt.token);
     form.append('shiftMs', String(Math.round(Number(dt.shiftMs) || 0)));
+    if (matchScore !== '') form.append('matchScore', matchScore);
+    form.append('effect', dt.effect || 'none');
     const isOgg = /ogg/i.test(dt.recMime || '');
     form.append('track', dt.recordedBlob, `${cue.id}.${isOgg ? 'ogg' : 'webm'}`);
     const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/dub/lines/${encodeURIComponent(cue.id)}/take`, { method: 'POST', body: form });
@@ -2469,6 +2617,8 @@ async function uploadDubTake(dt) {
       dt.previewUrl = null;
     }
     dt.recordedBlob = null;
+    dt.rawBuffer = null;
+    revokeDubEffectUrl(dt);
     renderDubCuesList(dt);
     advanceDubLine(dt);
   } catch (err) {
@@ -2513,12 +2663,64 @@ function handleDubHoldRelease(origin) {
 }
 
 /* --------------------------------------------------- события сервера: съёмка */
+function startSpectatorStudio(payload) {
+  state.lastResult = null;
+  state.lastResultError = null;
+  const screen = $('#screen-studio');
+  if (screen) screen.classList.remove('line-mode');
+  const video = $('#studio-video');
+  if (video) {
+    try { video.pause(); } catch (err) { /* noop */ }
+    video.classList.add('hidden');
+  }
+  const lineVideo = dubLineVideoEl();
+  if (lineVideo) {
+    try { lineVideo.pause(); } catch (err) { /* noop */ }
+    lineVideo.classList.add('hidden');
+  }
+  const img = $('#studio-line-image');
+  if (img) img.classList.add('hidden');
+  hideStudioControls();
+  hideStudioCaption();
+  const sceneTitle = $('#studio-scene-title');
+  if (sceneTitle) sceneTitle.textContent = `Сцена ${Number(payload.index || 0) + 1} из ${payload.total || 1}: ${sceneLabel(payload.scene)}`;
+  const packTitle = $('#studio-pack-title');
+  if (packTitle) {
+    const packName = state.room && state.room.pack ? state.room.pack.title : 'Дубль';
+    packTitle.textContent = `${packName} · комната ${state.room ? state.room.code : ''} · ты зритель`;
+  }
+  const progress = $('#studio-progress');
+  if (progress) progress.textContent = `${Number(payload.index || 0) + 1} / ${payload.total || 1}`;
+  setRecPill('', 'ЗРИТЕЛЬ');
+  setStatePill('ИДЁТ ЗАПИСЬ', '');
+  const overlay = $('#studio-overlay');
+  if (overlay) {
+    overlay.classList.remove('hidden', 'clear', 'ready', 'line-ready');
+    overlay.classList.add('dim');
+    overlay.innerHTML = `
+      <div class="line-card spectate-card">
+        <div class="record-kicker">ТЫ ЗРИТЕЛЬ</div>
+        <h3>Идёт запись сцены</h3>
+        <p>Игроки озвучивают свои роли. Сразу после сведения начнётся премьера — сможешь проголосовать и поставить реакции.</p>
+      </div>`;
+  }
+  const cues = $('#studio-cues');
+  if (cues) cues.innerHTML = '<li class="cues-empty">Ты зритель — реплики записывают игроки.</li>';
+  const roles = $('#studio-myroles');
+  if (roles) roles.innerHTML = '<div class="cues-empty">Смотри и болей за игроков.</div>';
+  const legend = $('#studio-legend');
+  if (legend) legend.innerHTML = '';
+  renderUploadList();
+  showScreen('studio');
+}
+
 function onSceneCountdown(payload) {
   if (!payload || !state.room) return;
   cleanupStudioTake();
   cleanupDubTake();
   state.lastResult = null;
   state.lastResultError = null;
+  if (isSpectator()) { startSpectatorStudio(payload); return; }
   ensureMic().catch(() => {});
   if (state.screen !== 'studio') showScreen('studio');
   if (payload.format === 'dub' && payload.lineMode === 'lines') {
@@ -2618,6 +2820,25 @@ function handleStudioKeyDown(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (isFormTarget(event.target)) return;
   if (document.querySelector('.modal.open')) return;
+  // Горячие клавиши в прослушивании: стрелки — сдвиг записи, пробел — прослушать дубль.
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (state.dubTake && state.dubTake.phase === 'review') {
+      event.preventDefault();
+      adjustDubShift(state.dubTake, event.key === 'ArrowLeft' ? -DUB_SHIFT_STEP_MS : DUB_SHIFT_STEP_MS);
+      return;
+    }
+  }
+  if (event.code === 'Space') {
+    let audio = null;
+    if (state.dubTake && state.dubTake.phase === 'review') audio = $('#dub-review-audio');
+    else if (!state.dubTake && state.take && state.take.phase === 'review') audio = $('#studio-review-audio');
+    if (audio) {
+      event.preventDefault();
+      if (audio.paused) { const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
+      else audio.pause();
+      return;
+    }
+  }
   if (!isRecordKeyEvent(event)) return;
   event.preventDefault();
   if (event.repeat) return;
@@ -2702,6 +2923,7 @@ function handleStudioOverlayClick(event) {
       else if (name === 'cancel-prep') cancelDubLinePrep(dt);
       else if (name === 'shift') adjustDubShift(dt, Number(actionEl.dataset.shift) || 0);
       else if (name === 'shift-reset') adjustDubShift(dt, 0, true);
+      else if (name === 'effect') setDubEffect(dt, actionEl.dataset.effect || 'none');
       return;
     }
     const recBtn = event.target.closest && event.target.closest('#dub-record-btn');
@@ -2923,6 +3145,128 @@ function renderResultScreen() {
     }
     progressWrap.innerHTML = rows.join('');
   }
+  resetVerticalExportUI();
+  renderResultExtras(result);
+}
+
+function resetVerticalExportUI() {
+  const vBtn = $('#result-vertical-btn');
+  const vLink = $('#result-vertical-link');
+  if (vLink) vLink.classList.add('hidden');
+  if (vBtn) {
+    vBtn.classList.remove('hidden');
+    vBtn.disabled = false;
+    const label = vBtn.querySelector('span');
+    if (label) label.textContent = 'Вертикальное 9:16';
+  }
+}
+
+function renderResultExtras(result) {
+  const scoresPanel = $('#result-scores-panel');
+  const scoresEl = $('#result-scores');
+  if (scoresPanel && scoresEl) {
+    const scores = result && Array.isArray(result.matchScores) ? result.matchScores : [];
+    if (!scores.length) {
+      scoresPanel.classList.add('hidden');
+      scoresEl.innerHTML = '';
+    } else {
+      scoresPanel.classList.remove('hidden');
+      scoresEl.innerHTML = scores.map((s) => {
+        const best = (Array.isArray(s.lines) ? s.lines.slice() : []).sort((a, b) => b.score - a.score)[0] || null;
+        return `<div class="score-item">
+          <div class="score-head"><b>${esc(s.playerName)}</b><span class="score-val">${Number(s.score) || 0}%</span></div>
+          <div class="score-bar"><i style="width:${Math.max(2, Number(s.score) || 0)}%"></i></div>
+          ${best ? `<small class="score-line">«${esc(best.text || '')}» — ${Number(best.score) || 0}%</small>` : ''}
+        </div>`;
+      }).join('');
+    }
+  }
+  renderResultVotes();
+}
+
+function renderResultVotes() {
+  const room = state.room;
+  if (!room) return;
+  const panel = $('#result-vote-panel');
+  const list = $('#result-vote-list');
+  const hintEl = $('#result-vote-hint');
+  const countEl = $('#result-vote-count');
+  if (!panel || !list) return;
+  const idx = room.sceneIndex || 0;
+  const results = Array.isArray(room.results) ? room.results : [];
+  const result = results.find((r) => r && Number(r.index) === Number(idx)) || state.lastResult || null;
+  const solo = room.mode === 'solo';
+  const candidates = (room.players || []).filter((p) => !p.spectator && p.connected !== false);
+  if (!result || solo || candidates.length < 2) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+  const votes = result.votes || {};
+  const tally = {};
+  Object.values(votes).forEach((target) => { if (target) tally[target] = (tally[target] || 0) + 1; });
+  const myVote = votes[state.playerId] || null;
+  const totalVotes = Object.keys(votes).length;
+  const best = Math.max(0, ...Object.values(tally));
+  if (countEl) countEl.textContent = `${totalVotes} ${plural(totalVotes, 'голос', 'голоса', 'голосов')}`;
+  list.innerHTML = candidates.map((p) => {
+    const count = tally[p.id] || 0;
+    const isMine = myVote === p.id;
+    const isSelf = p.id === state.playerId;
+    const leader = best > 0 && count === best;
+    return `<button type="button" class="vote-item${isMine ? ' voted' : ''}${leader ? ' leader' : ''}" data-vote-player="${esc(p.id)}" ${isSelf ? 'disabled' : ''}>
+      ${avatarHtml(p.name, p.color)}
+      <span class="vote-name">${esc(p.name)}${isSelf ? ' <small>(ты)</small>' : ''}</span>
+      <span class="vote-count">${count > 0 ? `${count}${leader ? ` ${icon('crown')}` : ''}` : ''}</span>
+    </button>`;
+  }).join('');
+  if (hintEl) hintEl.textContent = myVote ? 'Голос засчитан — можно поменять или снять.' : 'Выбери, кто озвучил круче всех.';
+}
+
+async function verticalExportAction() {
+  const room = state.room;
+  if (!room) return;
+  const btn = $('#result-vertical-btn');
+  const link = $('#result-vertical-link');
+  if (!btn || btn.disabled) return;
+  const idx = room.sceneIndex || 0;
+  btn.disabled = true;
+  const label = btn.querySelector('span');
+  if (label) label.textContent = 'Готовим 9:16…';
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/scenes/${idx}/vertical`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Не удалось сделать вертикальное видео.');
+    if (link) {
+      link.href = data.url;
+      const prefix = room.mode === 'solo' ? 'solo' : (room.code || 'room');
+      link.setAttribute('download', `dubl-${prefix}-scena-${idx + 1}-vertical.mp4`);
+      link.classList.remove('hidden');
+    }
+    toast('Вертикальное видео 9:16 готово', 'success');
+  } catch (err) {
+    toast(err.message || 'Не удалось сделать вертикальное видео.', 'error');
+  } finally {
+    btn.disabled = false;
+    if (label) label.textContent = 'Вертикальное 9:16';
+  }
+}
+
+async function filmAction(btn) {
+  const room = state.room;
+  if (!room) return;
+  if (btn) { btn.disabled = true; const sp = btn.querySelector('span'); if (sp) sp.textContent = 'Склеиваем фильм…'; }
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/film`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Не удалось склеить фильм.');
+    const prefix = room.mode === 'solo' ? 'solo' : (room.code || 'room');
+    if (btn) btn.outerHTML = `<a class="btn btn-secondary" href="${esc(data.url)}" download="dubl-${esc(prefix)}-film.mp4">${icon('download')}<span>Скачать фильм целиком</span></a>`;
+    toast('Фильм склеен — можно скачивать!', 'success');
+  } catch (err) {
+    if (btn) { btn.disabled = false; const sp = btn.querySelector('span'); if (sp) sp.textContent = 'Склеить все сцены в фильм'; }
+    toast(err.message || 'Не удалось склеить фильм.', 'error');
+  }
 }
 
 async function retrySceneAction() {
@@ -3068,15 +3412,18 @@ function renderFinished() {
     if (solo) {
       actions.innerHTML = `
         <button type="button" class="btn btn-primary btn-xl" data-finish-action="solo-again">${icon('refresh')}<span>Сыграть ещё</span></button>
+        <button type="button" class="btn btn-secondary" data-finish-action="film">${icon('film')}<span>Склеить все сцены в фильм</span></button>
         <button type="button" class="btn btn-secondary" data-finish-action="solo-settings">${icon('film')}<span>Изменить настройки</span></button>
         <button type="button" class="btn btn-ghost" data-finish-action="menu">В меню</button>`;
     } else if (host) {
       actions.innerHTML = `
         <button type="button" class="btn btn-primary btn-xl" data-finish-action="lobby">${icon('users')}<span>Вернуться в лобби</span></button>
+        <button type="button" class="btn btn-secondary" data-finish-action="film">${icon('film')}<span>Склеить все сцены в фильм</span></button>
         <button type="button" class="btn btn-ghost" data-finish-action="menu">Выйти в меню</button>`;
     } else {
       actions.innerHTML = `
         <span class="wait-host">Хост может вернуть всех в лобби и запустить новый дубль.</span>
+        <button type="button" class="btn btn-secondary" data-finish-action="film">${icon('film')}<span>Склеить все сцены в фильм</span></button>
         <button type="button" class="btn btn-secondary" data-finish-action="menu">Выйти в меню</button>`;
     }
   }
@@ -3168,6 +3515,21 @@ function initStudioEvents() {
   if (resultRetry) resultRetry.addEventListener('click', retrySceneAction);
   const resultNext = $('#result-next-btn');
   if (resultNext) resultNext.addEventListener('click', nextSceneAction);
+  const resultVertical = $('#result-vertical-btn');
+  if (resultVertical) resultVertical.addEventListener('click', verticalExportAction);
+  const voteList = $('#result-vote-list');
+  if (voteList) {
+    voteList.addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-vote-player]');
+      if (!btn || btn.disabled) return;
+      try {
+        const resp = await emitAck('room:vote', { targetId: btn.dataset.votePlayer });
+        handleSceneVotes({ index: resp.index, votes: resp.votes, tally: resp.tally });
+      } catch (err) {
+        toast(err.message || 'Не удалось проголосовать.', 'error');
+      }
+    });
+  }
   const finishedMenu = $('#finished-menu-btn');
   if (finishedMenu) finishedMenu.addEventListener('click', confirmLeaveCurrentScreen);
 
@@ -3181,6 +3543,7 @@ function initStudioEvents() {
       else if (action === 'menu') confirmLeaveCurrentScreen();
       else if (action === 'solo-again') soloAgainAction();
       else if (action === 'solo-settings') soloSettingsAction();
+      else if (action === 'film') filmAction(btn);
     });
   }
 
@@ -3236,6 +3599,29 @@ function initStudioEvents() {
         const item = event.target.closest('.cue-item[data-select-cue]');
         if (item) selectDubLine(Number(item.dataset.selectCue));
       }
+    });
+  }
+  const noiseToggle = $('#studio-noise-suppress');
+  if (noiseToggle) {
+    noiseToggle.checked = state.micSettings.noiseSuppression !== false;
+    noiseToggle.addEventListener('change', () => {
+      const busy = (state.take && ['recording', 'stopping'].includes(state.take.phase))
+        || (state.dubTake && ['prep', 'recording', 'stopping'].includes(state.dubTake.phase));
+      if (busy) {
+        noiseToggle.checked = !noiseToggle.checked;
+        toast('Нельзя менять шумоподавление во время записи.', 'info', 2600);
+        return;
+      }
+      state.micSettings = { ...state.micSettings, noiseSuppression: Boolean(noiseToggle.checked) };
+      saveMicSettings();
+      const wasActive = state.mic.status === 'ready' || state.mic.status === 'requesting';
+      if (wasActive) {
+        stopMic();
+        ensureMic().then(() => {
+          if (state.take && !state.take.aborted && state.take.phase === 'ready') prepareRecorderPipeline(state.take);
+        }).catch(() => {});
+      }
+      toast(noiseToggle.checked ? 'Шумоподавление включено' : 'Шумоподавление выключено', 'info', 2200);
     });
   }
   window.addEventListener('pointerup', (event) => {

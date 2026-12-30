@@ -100,7 +100,44 @@ function renderLibraryGrid() {
     grid.innerHTML = `<div class="lib-empty"><b>Библиотека пока пуста</b><p>Загрузите ZIP-архив с видео, импортируйте мод с GameBanana или начните с демо-пака «Космический рейс» — он уже лежит в комплекте игры.</p></div>`;
     return;
   }
-  grid.innerHTML = state.library.map((pack, i) => {
+  const view = state.libView || (state.libView = { query: '', sort: 'default', favOnly: false });
+  const favorites = loadLibraryFavorites();
+  const query = String(view.query || '').trim().toLowerCase();
+  let packs = state.library.map((pack) => ({ pack, i: state.library.indexOf(pack) }));
+  if (query) {
+    packs = packs.filter(({ pack }) => {
+      const haystack = [pack.title, ...(pack.characters || []).map((c) => c.name)].join(' ').toLowerCase();
+      return haystack.includes(query);
+    });
+  }
+  if (view.favOnly) packs = packs.filter(({ pack }) => favorites.includes(pack.id));
+  const sort = view.sort || 'default';
+  if (sort === 'title') packs.sort((a, b) => String(a.pack.title || '').localeCompare(String(b.pack.title || ''), 'ru'));
+  else if (sort === 'duration') packs.sort((a, b) => (Number(b.pack.totalDuration) || 0) - (Number(a.pack.totalDuration) || 0));
+  else if (sort === 'lines') {
+    packs.sort((a, b) => {
+      const na = Number(a.pack.lineCount || a.pack.clipCount || 0);
+      const nb = Number(b.pack.lineCount || b.pack.clipCount || 0);
+      return nb - na;
+    });
+  }
+  const libCount = $('#lib-count');
+  if (libCount) {
+    libCount.textContent = packs.length === state.library.length
+      ? `${state.library.length} ${plural(state.library.length, 'пак', 'пака', 'паков')}`
+      : `Найдено: ${packs.length} из ${state.library.length}`;
+  }
+  const searchEl = $('#lib-search');
+  if (searchEl && searchEl.value !== view.query) searchEl.value = view.query;
+  const sortEl = $('#lib-sort');
+  if (sortEl) sortEl.value = sort;
+  const favBtn = $('#lib-fav-only');
+  if (favBtn) favBtn.classList.toggle('active', Boolean(view.favOnly));
+  if (!packs.length) {
+    grid.innerHTML = `<div class="lib-empty"><b>Ничего не нашлось</b><p>${view.favOnly ? 'В избранном пока нет паков — отметь звёздочкой то, что нравится.' : 'Попробуйте изменить запрос или сбросить фильтры.'}</p></div>`;
+    return;
+  }
+  grid.innerHTML = packs.map(({ pack, i }) => {
     const fallback = FALLBACK_THUMBS[(pack.palette || i) % FALLBACK_THUMBS.length];
     const coverUrl = pack.coverUrl || pack.iconUrl || null;
     const cover = coverUrl
@@ -108,6 +145,7 @@ function renderLibraryGrid() {
       : '';
     const selectedClass = pack.id === selected ? ' current' : '';
     const isDub = pack.format === 'dub';
+    const isFav = favorites.includes(pack.id);
     const coverTitle = isDub ? (pack.title || 'Пак озвучки') : sceneLabel(pack.scenes[0]);
     let desc;
     if (isDub) {
@@ -125,6 +163,7 @@ function renderLibraryGrid() {
         <div class="lib-cover" style="background:${fallback}">
           ${cover}
           <span class="lib-cover-title">${esc(coverTitle)}</span>
+          <button type="button" class="fav-btn${isFav ? ' active' : ''}" data-action="fav-pack" data-pack-id="${esc(pack.id)}" title="${isFav ? 'Убрать из избранного' : 'В избранное'}" aria-label="${isFav ? 'Убрать из избранного' : 'В избранное'}">${icon('star')}</button>
         </div>
         <div class="lib-body">
           <h4>${esc(pack.title)}</h4>
@@ -145,6 +184,28 @@ function renderLibraryGrid() {
         </div>
       </article>`;
   }).join('');
+}
+
+const LIB_FAV_KEY = 'dubl.lib.fav.v1';
+function loadLibraryFavorites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LIB_FAV_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : [];
+  } catch (err) {
+    return [];
+  }
+}
+function saveLibraryFavorites(list) {
+  try { localStorage.setItem(LIB_FAV_KEY, JSON.stringify(list)); } catch (err) { /* noop */ }
+}
+function toggleLibraryFavorite(packId) {
+  if (!packId) return;
+  const favorites = loadLibraryFavorites();
+  const idx = favorites.indexOf(packId);
+  if (idx >= 0) favorites.splice(idx, 1);
+  else favorites.push(packId);
+  saveLibraryFavorites(favorites);
+  renderLibraryGrid();
 }
 
 function selectPackForSolo(packId) {
@@ -800,6 +861,32 @@ function initLibraryEvents() {
       const packId = btn.dataset.packId;
       if (btn.dataset.action === 'select-pack') selectPackFromLibrary(packId);
       else if (btn.dataset.action === 'delete-pack') deletePackById(packId);
+      else if (btn.dataset.action === 'fav-pack') toggleLibraryFavorite(packId);
+    });
+  }
+
+  const libSearch = $('#lib-search');
+  if (libSearch) {
+    libSearch.addEventListener('input', () => {
+      state.libView = state.libView || { query: '', sort: 'default', favOnly: false };
+      state.libView.query = libSearch.value || '';
+      renderLibraryGrid();
+    });
+  }
+  const libSort = $('#lib-sort');
+  if (libSort) {
+    libSort.addEventListener('change', () => {
+      state.libView = state.libView || { query: '', sort: 'default', favOnly: false };
+      state.libView.sort = libSort.value || 'default';
+      renderLibraryGrid();
+    });
+  }
+  const libFav = $('#lib-fav-only');
+  if (libFav) {
+    libFav.addEventListener('click', () => {
+      state.libView = state.libView || { query: '', sort: 'default', favOnly: false };
+      state.libView.favOnly = !state.libView.favOnly;
+      renderLibraryGrid();
     });
   }
 

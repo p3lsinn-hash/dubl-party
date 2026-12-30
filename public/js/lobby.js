@@ -471,17 +471,19 @@ async function joinRoomByCode(rawCode, opts = {}) {
     if (!opts.auto) toast('Введи код комнаты из 4 символов.', 'error');
     return false;
   }
-  const btn = $('#btn-join-room');
-  if (!opts.auto) setBusy(btn, true);
+  const spectate = Boolean(opts.spectate);
+  const btn = spectate ? $('#btn-spectate-join') : $('#btn-join-room');
+  if (!opts.auto && !opts.fromConfirm) setBusy(spectate ? $('#btn-join-room') : btn, true);
+  if (spectate) setBusy(btn, true);
   try {
-    const resp = await emitAck('room:join', { code, name: state.profile.name, color: state.profile.color });
+    const resp = await emitAck('room:join', { code, name: state.profile.name, color: state.profile.color, spectate });
     state.playerId = resp.playerId;
     applyRoomState(resp.state);
     saveSession(resp.state.code, state.playerId);
     cleanupUrlQuery();
     showScreen('lobby');
     renderLobby();
-    toast(`Ты в лобби ${resp.state.code}.`, 'success');
+    toast(spectate ? `Ты зашёл зрителем в комнату ${resp.state.code}.` : `Ты в лобби ${resp.state.code}.`, 'success');
     return true;
   } catch (err) {
     setJoinHint(err.message, true);
@@ -574,16 +576,18 @@ function renderLobby() {
       : `Локальная сеть: ${radminUrl ? radminUrl.replace(/^http:\/\//, '') : 'не определена'}`;
   }
 
-  // Игроки
+  // Игроки и зрители
   const playersWrap = $('#lobby-players');
   const countEl = $('#lobby-players-count');
-  if (countEl) countEl.textContent = `${room.players.length} / ${state.info ? state.info.maxPlayers : 6}`;
+  const activePlayers = room.players.filter((p) => !p.spectator);
+  if (countEl) countEl.textContent = `${activePlayers.length} / ${state.info ? state.info.maxPlayers : 6}`;
   if (playersWrap) {
-    playersWrap.innerHTML = room.players.map((p) => `
-      <li class="player-row${p.connected ? '' : ' offline'}">
+    playersWrap.innerHTML = [...activePlayers, ...room.players.filter((p) => p.spectator)].map((p) => `
+      <li class="player-row${p.connected ? '' : ' offline'}${p.spectator ? ' spectator' : ''}">
         ${avatarHtml(p.name, p.color)}
         <span class="player-row-name">${esc(p.name)}</span>
         ${p.id === state.playerId ? '<span class="player-you">ТЫ</span>' : ''}
+        ${p.spectator ? `<span class="player-badge spectator-badge">${icon('info')} зритель</span>` : ''}
         ${p.isHost ? `<span class="player-badge">${icon('crown')} хост</span>` : ''}
         ${p.connected ? '' : '<span class="player-badge" style="background:rgba(255,255,255,.08);color:var(--muted)">отключён</span>'}
       </li>`).join('');
@@ -591,10 +595,12 @@ function renderLobby() {
   const hint = $('#lobby-players-hint');
   if (hint) {
     const max = state.info ? state.info.maxPlayers : 6;
-    hint.textContent = room.players.length >= max
+    hint.textContent = activePlayers.length >= max
       ? 'Лобби заполнено. Можно начинать!'
       : 'Позови друзей — им достаточно открыть ссылку выше или ввести код комнаты.';
   }
+  const spectateBtn = $('#btn-spectate-join');
+  if (spectateBtn) spectateBtn.classList.toggle('hidden', Boolean(activePlayers.find((p) => p.id === state.playerId)));
 
   // Пак
   const packPanel = $('#lobby-pack-panel');
@@ -913,7 +919,7 @@ function routeRoomState() {
   if (room.phase === 'roles') {
     if (active !== 'roles') showScreen('roles');
     renderRoles();
-    if (state.mic.status === 'idle') ensureMic().catch(() => {});
+    if (!isSpectator() && state.mic.status === 'idle') ensureMic().catch(() => {});
     return;
   }
   if (room.phase === 'finished') {
@@ -1124,6 +1130,18 @@ function initLobbyEvents() {
   if (createBtn) createBtn.addEventListener('click', createRoomAction);
   const joinBtn = $('#btn-join-room');
   if (joinBtn) joinBtn.addEventListener('click', () => joinRoomByCode($('#join-code-input').value));
+  const spectateJoinBtn = $('#btn-spectate-join');
+  if (spectateJoinBtn) {
+    spectateJoinBtn.addEventListener('click', () => {
+      const code = $('#join-code-input') ? $('#join-code-input').value : '';
+      if (String(code || '').trim().length !== 4) {
+        setJoinHint('Введи код комнаты из 4 символов, чтобы войти зрителем.', true);
+        toast('Введи код комнаты из 4 символов.', 'error');
+        return;
+      }
+      joinRoomByCode(code, { spectate: true });
+    });
+  }
   const joinInput = $('#join-code-input');
   if (joinInput) {
     joinInput.addEventListener('input', () => {

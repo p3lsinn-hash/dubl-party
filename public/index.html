@@ -58,6 +58,7 @@
       </a>
       <nav class="menu-nav">
         <button class="chip-btn" id="menu-library-btn"><svg class="ico"><use href="#i-folder"></use></svg><span>Библиотека</span><span class="chip-count" id="menu-lib-count">0</span></button>
+        <button class="chip-btn" id="menu-achievements-btn"><svg class="ico"><use href="#i-star"></use></svg><span>Достижения</span></button>
         <button class="chip-btn" id="menu-howto-btn"><svg class="ico"><use href="#i-info"></use></svg><span>Как играть</span></button>
         <button class="profile-chip" id="profile-btn"><span class="avatar" id="menu-avatar">И</span><span class="profile-name" id="menu-name">Игрок</span></button>
       </nav>
@@ -132,7 +133,7 @@
           <span>САМ СЕБЕ РЕЖИССЁР</span><i></i><span>САМ СЕБЕ АКТЁР</span><i></i><span>ОДИН ДУБЛЬ — И ТЫ ЛЕГЕНДА</span><i></i><span>ЗАПИСАЛИ · СВЕЛИ · ПОКАЗАЛИ</span><i></i>
         </div>
       </div>
-      <span class="menu-version">v1.0 · локальная вечеринка озвучки</span>
+      <span class="menu-version">Beta 2 · v1.1 · локальная вечеринка озвучки</span>
     </footer>
   </section>
 
@@ -274,6 +275,7 @@
             <button class="btn btn-secondary btn-lg" id="btn-join-room"><span>Войти</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
           </div>
           <div class="join-hint" id="join-hint">Код состоит из 4 букв и цифр, например K7MP.</div>
+          <button class="link-btn spectate-link" id="btn-spectate-join" type="button">Войти зрителем — смотреть и болеть за игроков</button>
         </div>
       </div>
     </div>
@@ -458,6 +460,15 @@
       </div>
 
       <aside class="studio-side">
+        <div class="panel mic-setup-panel">
+          <div class="panel-head"><h3>Твой голос</h3></div>
+          <label class="switch-row">
+            <input type="checkbox" id="studio-noise-suppress" checked>
+            <span class="switch"></span>
+            <span>Шумоподавление микрофона</span>
+          </label>
+          <small class="mic-setup-note">Включай, чтобы убрать шум техники и фона. В шумной комнате выключай — голос будет звучать естественнее.</small>
+        </div>
         <div class="panel myroles-panel">
           <div class="panel-head"><h3>Твои роли</h3></div>
           <div id="studio-myroles" class="myroles-list"></div>
@@ -504,6 +515,8 @@
           </div>
           <div class="result-actions">
             <a class="btn btn-secondary" id="result-download" download><svg class="ico"><use href="#i-download"></use></svg><span>Скачать MP4</span></a>
+            <button class="btn btn-secondary" id="result-vertical-btn"><svg class="ico"><use href="#i-film"></use></svg><span>Вертикальное 9:16</span></button>
+            <a class="btn btn-secondary hidden" id="result-vertical-link" download><svg class="ico"><use href="#i-download"></use></svg><span>Скачать вертикальное</span></a>
             <button class="btn btn-secondary" id="result-retry-btn"><svg class="ico"><use href="#i-refresh"></use></svg><span>Переозвучить</span></button>
             <button class="btn btn-primary btn-lg" id="result-next-btn"><span>Следующая сцена</span><svg class="ico"><use href="#i-arrow-right"></use></svg></button>
             <span class="wait-host hidden" id="result-wait-host">Ждём хоста — он включит следующую сцену.</span>
@@ -515,6 +528,15 @@
         <div class="panel">
           <div class="panel-head"><h3>Озвучили</h3><span class="muted" id="result-cast-count"></span></div>
           <div id="result-cast" class="cast-list"></div>
+        </div>
+        <div class="panel hidden" id="result-scores-panel">
+          <div class="panel-head"><h3>Совпадение с таймингом</h3></div>
+          <div id="result-scores" class="scores-list"></div>
+        </div>
+        <div class="panel hidden" id="result-vote-panel">
+          <div class="panel-head"><h3>Лучший голос сцены</h3><span class="muted" id="result-vote-count"></span></div>
+          <div id="result-vote-list" class="vote-list"></div>
+          <p class="vote-hint" id="result-vote-hint">Выбери, кто озвучил круче всех.</p>
         </div>
         <div class="panel">
           <div class="panel-head"><h3>Прогресс дубля</h3></div>
@@ -558,6 +580,16 @@
         <button class="btn btn-secondary btn-sm" id="lib-gamebanana"><svg class="ico"><use href="#i-link"></use></svg><span>Импорт с GameBanana</span></button>
         <button class="btn btn-secondary btn-sm" id="lib-demo"><svg class="ico"><use href="#i-sparkle"></use></svg><span>Демо-пак</span></button>
         <span class="muted library-count" id="lib-count"></span>
+      </div>
+      <div class="library-filters">
+        <input class="text-input library-search" id="lib-search" type="search" placeholder="Поиск по названию…" autocomplete="off" aria-label="Поиск по библиотеке">
+        <button class="chip-btn fav-toggle" id="lib-fav-only" type="button"><svg class="ico"><use href="#i-star"></use></svg><span>Избранное</span></button>
+        <select class="text-input library-sort" id="lib-sort" aria-label="Сортировка">
+          <option value="default">По умолчанию</option>
+          <option value="title">По названию</option>
+          <option value="duration">По длительности</option>
+          <option value="lines">По числу реплик/сцен</option>
+        </select>
       </div>
       <div class="library-grid" id="library-grid"></div>
       <p class="modal-note">Игра хранит паки локально на этом компьютере. Сцены из выбранного пака увидят все игроки лобби.</p>
@@ -692,6 +724,20 @@
     </div>
   </div>
 
+  <!-- ============================== МОДАЛ: ДОСТИЖЕНИЯ ============================== -->
+  <div class="modal" id="modal-achievements" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="achievements-title">
+      <header class="modal-head">
+        <div><div class="kicker">ДОСТИЖЕНИЯ</div><h3 id="achievements-title">Бейджи</h3></div>
+        <button class="icon-btn" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-x"></use></svg></button>
+      </header>
+      <div class="ach-stats" id="achievements-stats"></div>
+      <div class="ach-grid" id="achievements-grid"></div>
+      <p class="modal-note">Достижения копятся между играми и хранятся по имени из профиля.</p>
+    </div>
+  </div>
+
   <!-- ============================== МОДАЛ: ПОДТВЕРЖДЕНИЕ ============================== -->
   <div class="modal" id="modal-confirm" aria-hidden="true">
     <div class="modal-backdrop"></div>
@@ -719,6 +765,15 @@
         <button class="btn btn-secondary" data-close>Закрыть</button>
       </footer>
     </div>
+  </div>
+  <div id="reaction-layer" class="reaction-layer" aria-hidden="true"></div>
+  <div id="reaction-bar" class="reaction-bar" role="toolbar" aria-label="Реакции">
+    <button type="button" class="reaction-btn" data-reaction="like" title="Класс">👍<span>Класс</span></button>
+    <button type="button" class="reaction-btn" data-reaction="fire" title="Огонь">🔥<span>Огонь</span></button>
+    <button type="button" class="reaction-btn" data-reaction="laugh" title="Смех">😂<span>Смех</span></button>
+    <button type="button" class="reaction-btn" data-reaction="wow" title="Вау">😮<span>Вау</span></button>
+    <button type="button" class="reaction-btn" data-reaction="clap" title="Аплодисменты">👏<span>Аплодисменты</span></button>
+    <button type="button" class="reaction-btn" data-reaction="heart" title="Сердце">❤️<span>Сердце</span></button>
   </div>
 </main>
 

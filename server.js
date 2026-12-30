@@ -17,10 +17,11 @@ const { RoomManager, RoomError, MAX_PLAYERS } = require('./lib/rooms');
 const { translatePack, TranslateError } = require('./lib/translate');
 const { LineClipStore } = require('./lib/lineclips');
 const { ProfileStore } = require('./lib/profiles');
+const { AchievementStore } = require('./lib/achievements');
 
 const ROOT = __dirname;
 const APP_NAME = 'ДУБЛЬ!';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0-beta';
 const DEFAULT_PORT = Number(process.env.PORT) || 3000;
 const DEFAULT_HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
 const DEFAULT_DATA_DIR = process.env.DUBL_DATA_DIR
@@ -124,6 +125,7 @@ function createApp(options = {}) {
   const library = new Library(dataDir);
   const lineClips = new LineClipStore(library);
   const profiles = new ProfileStore(dataDir);
+  const achievements = new AchievementStore(dataDir);
   let ioRef = null;
   let roomsRef = null;
 
@@ -158,7 +160,7 @@ function createApp(options = {}) {
     return res.redirect(302, target);
   });
 
-  const rooms = new RoomManager({ io, library });
+  const rooms = new RoomManager({ io, library, achievements });
   roomsRef = rooms;
   io.on('connection', (socket) => rooms.register(socket));
 
@@ -268,6 +270,12 @@ function createApp(options = {}) {
   api.post('/profile', (req, res) => {
     const profile = profiles.set(clientIpKey(req), req.body || {});
     return res.json({ ok: true, profile });
+  });
+
+  // Достижения игрока (по нику из профиля).
+  api.get('/achievements', (req, res) => {
+    const name = String((req.query && req.query.name) || '').trim();
+    return res.json({ achievements: achievements.list(name) });
   });
 
   api.get('/library', (req, res) => res.json({ packs: library.listSummaries() }));
@@ -449,7 +457,9 @@ function createApp(options = {}) {
         const lineId = String(req.params.lineId || '');
         const playerId = String((req.body && req.body.playerId) || '');
         const shiftMs = req.body && req.body.shiftMs;
-        rooms.handleDubTakeUpload(code, lineId, playerId, file.path, file.size, shiftMs);
+        const matchScore = req.body && req.body.matchScore;
+        const effect = req.body && req.body.effect;
+        rooms.handleDubTakeUpload(code, lineId, playerId, file.path, file.size, shiftMs, matchScore, effect);
         return res.json({ ok: true });
       } catch (uploadErr) {
         try { fs.rmSync(file.path, { force: true }); } catch (e) { /* noop */ }
@@ -460,6 +470,30 @@ function createApp(options = {}) {
         return res.status(500).json({ ok: false, error: 'Не удалось сохранить запись. Попробуйте ещё раз.' });
       }
     });
+  });
+
+  // Вертикальный экспорт сцены 9:16 (Shorts/Reels/TikTok).
+  api.post('/rooms/:code/scenes/:index/vertical', async (req, res) => {
+    try {
+      const out = await rooms.buildVertical(req.params.code, req.params.index);
+      return res.json({ ok: true, ...out });
+    } catch (err) {
+      if (err instanceof RoomError) return res.status(409).json({ ok: false, error: err.message });
+      console.error('[vertical]', err);
+      return res.status(500).json({ ok: false, error: 'Не удалось сделать вертикальное видео.' });
+    }
+  });
+
+  // Склейка всех готовых сцен в один фильм.
+  api.post('/rooms/:code/film', async (req, res) => {
+    try {
+      const out = await rooms.buildFilm(req.params.code);
+      return res.json({ ok: true, ...out });
+    } catch (err) {
+      if (err instanceof RoomError) return res.status(409).json({ ok: false, error: err.message });
+      console.error('[film]', err);
+      return res.status(500).json({ ok: false, error: 'Не удалось склеить фильм.' });
+    }
   });
 
   api.post('/rooms/:code/scenes/:index/track', (req, res) => {
