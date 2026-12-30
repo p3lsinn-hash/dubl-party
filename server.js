@@ -448,7 +448,8 @@ function createApp(options = {}) {
         const code = String(req.params.code || '').toUpperCase();
         const lineId = String(req.params.lineId || '');
         const playerId = String((req.body && req.body.playerId) || '');
-        rooms.handleDubTakeUpload(code, lineId, playerId, file.path, file.size);
+        const shiftMs = req.body && req.body.shiftMs;
+        rooms.handleDubTakeUpload(code, lineId, playerId, file.path, file.size, shiftMs);
         return res.json({ ok: true });
       } catch (uploadErr) {
         try { fs.rmSync(file.path, { force: true }); } catch (e) { /* noop */ }

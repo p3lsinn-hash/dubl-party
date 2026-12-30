@@ -144,6 +144,8 @@ function cleanupStudioTake() {
   take.aborted = true;
   take.attempt = (take.attempt || 0) + 1;
   clearTimeout(take.endTimer);
+  clearTimeout(take.prepTimer);
+  take.prepTimer = null;
   if (take.raf) cancelAnimationFrame(take.raf);
   if (take.video && take.onEnded) {
     try { take.video.removeEventListener('ended', take.onEnded); } catch (err) { /* noop */ }
@@ -303,6 +305,7 @@ function prepareStudioTake(payload) {
     startPerf: 0,
     raf: 0,
     endTimer: null,
+    prepTimer: null,
     onEnded: null,
     lastCueKey: '',
     overlayKind: 'ready',
@@ -526,7 +529,7 @@ function renderReadyOverlay(take) {
       ? 'Микрофон здесь недоступен: нужен Chrome или Edge и HTTPS-ссылка либо localhost. Можно попробовать снова или пропустить голос.'
       : 'Доступ к микрофону закрыт. Разреши его в адресной строке браузера и нажми «Записать» ещё раз — или пропусти голос.'}</span></div>
        <button type="button" class="btn btn-secondary btn-sm" data-studio-action="skip">${icon('arrow-right')}<span>Продолжить без голоса</span></button>`
-    : `<div class="record-tip">Нажми или зажми кнопку либо клавишу <b>R / Р</b> — запись начнётся сразу, без отсчёта. ${textHint} После остановки дубль можно прослушать и перезаписать.</div>`;
+    : `<div class="record-tip">Нажми или зажми кнопку либо клавишу <b>R / Р</b> — после секундной подготовки начнётся запись. ${textHint} После остановки дубль можно прослушать, при желании сдвинуть запись по волнам и перезаписать.</div>`;
 
   overlay.innerHTML = `
     <div class="record-ready">
@@ -579,7 +582,24 @@ function beginManualRecording(origin) {
       toast('Не удалось получить доступ к микрофону. Разреши его в браузере или пропусти голос.', 'error', 5200);
       return;
     }
-    startRecording(take);
+    // Секунда на подготовку перед началом записи.
+    clearTimeout(take.prepTimer);
+    take.prepTimer = null;
+    const prepOverlay = $('#studio-overlay');
+    if (prepOverlay) {
+      prepOverlay.innerHTML = `
+        <div class="overlay-card prep-card">
+          <div class="countdown-label">ПРИГОТОВЬСЯ</div>
+          <div class="countdown-num pop">1</div>
+          <div class="countdown-hint">Запись начнётся через секунду…</div>
+        </div>`;
+    }
+    setStatePill('ПРИГОТОВЬСЯ', '');
+    take.prepTimer = setTimeout(() => {
+      take.prepTimer = null;
+      if (state.take !== take || take.aborted || take.phase !== 'starting') return;
+      startRecording(take);
+    }, STUDIO_PREP_MS);
   };
 
   if (state.mic.status === 'ready' && state.mic.ctx && state.mic.source && state.mic.stream && state.mic.stream.active) {
@@ -669,6 +689,7 @@ function startRecording(take) {
   if (overlay) {
     overlay.classList.add('hidden');
     overlay.classList.remove('ready', 'dim', 'clear');
+    overlay.innerHTML = '';
   }
   const motor = $('#motor-flash');
   if (motor) {
@@ -783,6 +804,8 @@ function resetTakeToReady(take, { start = false, origin = null } = {}) {
   }
   clearTimeout(take.endTimer);
   take.endTimer = null;
+  clearTimeout(take.prepTimer);
+  take.prepTimer = null;
   if (take.video) {
     if (take.onEnded) {
       try { take.video.removeEventListener('ended', take.onEnded); } catch (err) { /* noop */ }
@@ -1319,6 +1342,8 @@ function abortDubRecording(dt) {
   if (!dt) return;
   clearTimeout(dt.autoStopTimer);
   dt.autoStopTimer = null;
+  clearTimeout(dt.prepTimer);
+  dt.prepTimer = null;
   if (dt.raf) {
     cancelAnimationFrame(dt.raf);
     dt.raf = 0;
@@ -1512,9 +1537,13 @@ function startDubLineStudio(payload) {
     recStartedPerf: 0,
     recordingStartMs: 0,
     autoStopTimer: null,
+    prepTimer: null,
     raf: 0,
     recHoldOrigin: null,
     pendingStop: false,
+    shiftMs: 0,
+    wave: null,
+    waveToken: 0,
     chunks: [],
     recordedBlob: null,
     previewUrl: null,
@@ -1567,6 +1596,9 @@ function showDubLine(dt, index) {
   }
   dt.recordedBlob = null;
   dt.uploading = false;
+  dt.shiftMs = 0;
+  dt.wave = null;
+  dt.waveToken = (dt.waveToken || 0) + 1;
   const cue = dt.ownCues[index];
   if (!cue) return;
   dt.currentIndex = index;
@@ -1613,6 +1645,45 @@ function renderDubLineOverlay(dt, cue) {
     </div>`;
 }
 
+function renderDubLinePrepOverlay(dt, cue) {
+  const overlay = $('#studio-overlay');
+  if (!overlay) return;
+  overlay.classList.remove('hidden', 'clear', 'dim', 'ready');
+  overlay.classList.add('line-ready');
+  overlay.innerHTML = `
+    <div class="line-card prep-card" style="--role-color:${esc(cue.roleColor)}">
+      <div class="line-card-head">
+        <span class="line-role"><i></i>${esc(cue.roleName)}</span>
+        <span class="line-timing">${fmtClock(cue.start)} в фильме · ${fmtSec(Math.max(0.3, (Number(cue.end) || 0) - (Number(cue.start) || 0)))}</span>
+      </div>
+      <div class="prep-main">
+        <div class="prep-ring" aria-hidden="true">
+          <svg class="prep-ring-svg" viewBox="0 0 120 120">
+            <circle class="prep-ring-track" cx="60" cy="60" r="52"></circle>
+            <circle class="prep-ring-bar" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <span class="prep-ring-num pop">1</span>
+        </div>
+        <div class="prep-text-col">
+          <div class="prep-label">ПРИГОТОВЬСЯ</div>
+          <div class="line-text-big">${esc(cue.text || '')}</div>
+          <div class="prep-hint">Запись начнётся через секунду — успей вдохнуть.</div>
+        </div>
+      </div>
+      <button type="button" class="link-btn line-skip-btn prep-cancel-btn" data-line-action="cancel-prep"><kbd>R</kbd><span>Отменить</span></button>
+    </div>`;
+}
+
+function cancelDubLinePrep(dt) {
+  if (!dt || state.dubTake !== dt || dt.phase !== 'prep') return;
+  clearTimeout(dt.prepTimer);
+  dt.prepTimer = null;
+  dt.recHoldOrigin = null;
+  dt.phase = 'line';
+  dt.overlayKind = 'line';
+  showDubLine(dt, dt.currentIndex);
+}
+
 function renderDubReviewOverlay(dt) {
   if (!dt || state.dubTake !== dt || dt.aborted) return;
   const cue = dt.ownCues[dt.currentIndex];
@@ -1625,10 +1696,34 @@ function renderDubReviewOverlay(dt) {
   overlay.classList.add('dim');
   setRecPill('done', 'ДУБЛЬ ЗАПИСАН');
   setStatePill('ПРОВЕРЬ ЗАПИСЬ', 'done');
+  const shiftMs = Number(dt.shiftMs) || 0;
+  const shiftLabel = `${shiftMs > 0 ? '+' : ''}${shiftMs} мс`;
   overlay.innerHTML = `
     <div class="line-card review-card" style="--role-color:${esc(cue.roleColor)}">
       <div class="record-kicker">ПРОСЛУШАЙ ЗАПИСЬ · ${esc((cue.roleName || '').toUpperCase())}</div>
       <div class="line-text-recap">${esc(cue.text || '')}</div>
+      <div class="match-box">
+        <div class="match-head"><span>Оценка совпадения</span><b id="dub-match-score">—%</b></div>
+        <div class="match-bar"><i id="dub-match-bar"></i></div>
+      </div>
+      <div class="wave-panel">
+        <div class="wave-head">
+          <span class="wave-title">Наложение звуковых волн</span>
+          <span class="wave-legend">
+            <span class="wave-lg orig"><i></i>Оригинал</span>
+            <span class="wave-lg dub"><i></i>Твой дубль</span>
+          </span>
+        </div>
+        <canvas id="dub-wave-canvas" class="wave-canvas" aria-label="Наложение звуковых волн: потяни мышкой, чтобы сдвинуть запись"></canvas>
+        <div class="shift-row">
+          <span class="shift-title">Сдвиг записи</span>
+          <button type="button" class="shift-btn" id="dub-shift-prev" data-line-action="shift" data-shift="${-DUB_SHIFT_STEP_MS}" aria-label="Сдвинуть запись раньше">‹</button>
+          <span class="shift-value" id="dub-shift-value">${shiftLabel}</span>
+          <button type="button" class="shift-btn" id="dub-shift-next" data-line-action="shift" data-shift="${DUB_SHIFT_STEP_MS}" aria-label="Сдвинуть запись позже">›</button>
+          <button type="button" class="shift-reset" id="dub-shift-reset" data-line-action="shift-reset">Сброс</button>
+          <span class="shift-hint">или потяни волну мышкой</span>
+        </div>
+      </div>
       <audio class="review-audio" id="dub-review-audio" controls src="${esc(dt.previewUrl || '')}"></audio>
       <div class="review-meta">Длительность: ${fmtSec(dt.recordedDuration)} · реплика ${dt.currentIndex + 1} из ${dt.ownCues.length}</div>
       <div class="review-actions">
@@ -1636,6 +1731,391 @@ function renderDubReviewOverlay(dt) {
         <button type="button" class="btn btn-primary btn-xl" data-line-action="send">${icon('check')}<span>Отправить и далее</span></button>
       </div>
     </div>`;
+  updateDubShiftButtons(dt);
+  setupDubWaveDrag(dt);
+  setupDubReviewWave(dt);
+}
+
+/* ------------------------------------- волны, оценка совпадения и сдвиг записи */
+
+function getStudioAudioContext() {
+  if (!state.audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { state.audioCtx = new AC(); } catch (err) { return null; }
+  }
+  try { if (state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {}); } catch (err) { /* noop */ }
+  return state.audioCtx;
+}
+
+/** Пики для рисования и огибающая (100 кадров/с) для оценки совпадения. */
+function buildWaveAnalysis(buffer) {
+  const sr = buffer.sampleRate || 48000;
+  const length = buffer.length;
+  const chs = Math.min(2, buffer.numberOfChannels || 1);
+  const mono = new Float32Array(length);
+  for (let c = 0; c < chs; c += 1) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < length; i += 1) mono[i] += data[i] / chs;
+  }
+  const duration = Math.max(0.05, Number(buffer.duration) || length / sr);
+
+  const buckets = 420;
+  const peaks = new Float32Array(buckets);
+  const step = length / buckets;
+  let maxPeak = 0;
+  for (let b = 0; b < buckets; b += 1) {
+    const from = Math.floor(b * step);
+    const to = Math.min(length, Math.max(from + 1, Math.ceil((b + 1) * step)));
+    let peak = 0;
+    for (let i = from; i < to; i += 1) {
+      const v = Math.abs(mono[i]);
+      if (v > peak) peak = v;
+    }
+    peaks[b] = peak;
+    if (peak > maxPeak) maxPeak = peak;
+  }
+  if (maxPeak > 0.0001) for (let b = 0; b < buckets; b += 1) peaks[b] = Math.min(1, peaks[b] / maxPeak);
+
+  const hopSec = 0.01;
+  const hopLen = Math.max(1, Math.round(sr * hopSec));
+  const frames = Math.max(1, Math.ceil(length / hopLen));
+  const env = new Float32Array(frames);
+  let maxEnv = 0;
+  for (let f = 0; f < frames; f += 1) {
+    const from = f * hopLen;
+    const to = Math.min(length, from + hopLen);
+    let sum = 0;
+    for (let i = from; i < to; i += 1) { const v = mono[i]; sum += v * v; }
+    env[f] = Math.sqrt(sum / Math.max(1, to - from));
+    if (env[f] > maxEnv) maxEnv = env[f];
+  }
+  if (maxEnv > 0.00001) for (let f = 0; f < frames; f += 1) env[f] /= maxEnv;
+  return { duration, peaks, env, hopSec };
+}
+
+/** Корреляция огибающих оригинала и дубля с учётом сдвига (мс). */
+function computeDubMatchScore(wave, shiftMs) {
+  if (!wave || !wave.orig || !wave.dub) return null;
+  const orig = wave.orig;
+  const dub = wave.dub;
+  const hop = orig.hopSec || 0.01;
+  const n = orig.env.length;
+  if (!n || !dub.env.length) return null;
+  const lag = Math.round(((Number(shiftMs) || 0) / 1000) / hop);
+  const O = new Float32Array(n);
+  const U = new Float32Array(n);
+  let meanO = 0;
+  let meanU = 0;
+  for (let f = 0; f < n; f += 1) {
+    O[f] = orig.env[f];
+    const j = f - lag;
+    U[f] = (j >= 0 && j < dub.env.length) ? dub.env[j] : 0;
+    meanO += O[f];
+    meanU += U[f];
+  }
+  meanO /= n;
+  meanU /= n;
+  let cov = 0;
+  let vo = 0;
+  let vu = 0;
+  for (let f = 0; f < n; f += 1) {
+    const a = O[f] - meanO;
+    const b = U[f] - meanU;
+    cov += a * b;
+    vo += a * a;
+    vu += b * b;
+  }
+  if (vo < 1e-9 || vu < 1e-9) {
+    // Ровные по громкости сигналы (тон, шум): сравниваем напрямую, без вычитания среднего.
+    let dot = 0;
+    let oo = 0;
+    let uu = 0;
+    for (let f = 0; f < n; f += 1) {
+      dot += O[f] * U[f];
+      oo += O[f] * O[f];
+      uu += U[f] * U[f];
+    }
+    const flat = (oo > 1e-9 && uu > 1e-9) ? dot / Math.sqrt(oo * uu) : 0;
+    return Math.max(0, Math.min(100, Math.round(flat * 100)));
+  }
+  const corr = cov / Math.sqrt(vo * vu);
+  return Math.max(0, Math.min(100, Math.round(corr * 100)));
+}
+
+function renderDubMatch(dt) {
+  const scoreEl = $('#dub-match-score');
+  const barEl = $('#dub-match-bar');
+  const wave = dt && dt.wave;
+  let score = null;
+  if (wave && wave.state === 'ready' && wave.orig && wave.dub) {
+    score = computeDubMatchScore(wave, Number(dt.shiftMs) || 0);
+  }
+  if (scoreEl) scoreEl.textContent = score === null ? '—%' : `${score}%`;
+  if (barEl) {
+    barEl.style.width = score === null ? '0%' : `${Math.max(3, score)}%`;
+    barEl.dataset.tone = score === null ? 'none' : score >= 75 ? 'great' : score >= 50 ? 'ok' : 'low';
+  }
+}
+
+function updateDubShiftButtons(dt) {
+  const shift = Number(dt && dt.shiftMs) || 0;
+  const prev = $('#dub-shift-prev');
+  const next = $('#dub-shift-next');
+  if (prev) prev.disabled = shift <= -DUB_SHIFT_LIMIT_MS;
+  if (next) next.disabled = shift >= DUB_SHIFT_LIMIT_MS;
+}
+
+function setDubShift(dt, value) {
+  if (!dt || state.dubTake !== dt || dt.phase !== 'review') return;
+  const next = Math.max(-DUB_SHIFT_LIMIT_MS, Math.min(DUB_SHIFT_LIMIT_MS, Math.round(Number(value) || 0)));
+  dt.shiftMs = next;
+  const valueEl = $('#dub-shift-value');
+  if (valueEl) valueEl.textContent = `${next > 0 ? '+' : ''}${next} мс`;
+  updateDubShiftButtons(dt);
+  renderDubMatch(dt);
+  renderDubWave(dt);
+}
+
+function adjustDubShift(dt, delta, reset = false) {
+  if (!dt || state.dubTake !== dt || dt.phase !== 'review') return;
+  const cur = Number(dt.shiftMs) || 0;
+  setDubShift(dt, reset ? 0 : cur + (Number(delta) || 0));
+}
+
+/** Тянем волну мышкой (или пальцем) по горизонтали — сдвиг записи меняется на лету. */
+function setupDubWaveDrag(dt) {
+  const canvas = $('#dub-wave-canvas');
+  if (!canvas) return;
+  let drag = null;
+  const end = (event) => {
+    if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+    try { canvas.releasePointerCapture(drag.pointerId); } catch (err) { /* noop */ }
+    drag = null;
+    canvas.classList.remove('dragging');
+  };
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!dt || state.dubTake !== dt || dt.phase !== 'review') return;
+    if (event.button !== undefined && event.button !== 0) return;
+    if (!dt.wave || dt.wave.state !== 'ready') return;
+    const cue = (dt.ownCues && dt.ownCues[dt.currentIndex]) || {};
+    const lineDur = Math.max(0.4, (Number(cue.end) || 0) - (Number(cue.start) || 0) || 1);
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 2) return;
+    drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startShiftMs: Number(dt.shiftMs) || 0,
+      cssW: rect.width,
+      totalSec: lineDur + DUB_WAVE_CONTEXT_SEC * 2,
+    };
+    try { canvas.setPointerCapture(event.pointerId); } catch (err) { /* noop */ }
+    canvas.classList.add('dragging');
+    event.preventDefault();
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!dt || state.dubTake !== dt || dt.phase !== 'review') return;
+    const dx = event.clientX - drag.startX;
+    const deltaMs = (dx / drag.cssW) * drag.totalSec * 1000;
+    const next = drag.startShiftMs + deltaMs;
+    if (next !== (Number(dt.shiftMs) || 0)) setDubShift(dt, next);
+  });
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('lostpointercapture', end);
+}
+
+function drawWaveShape(g, peaks, x0, x1, mid, halfH, rgb, fillAlpha, strokeAlpha) {
+  if (!peaks || !peaks.length || x1 - x0 < 2) return;
+  const cols = Math.max(2, Math.round(x1 - x0));
+  const top = new Array(cols + 1);
+  for (let i = 0; i <= cols; i += 1) {
+    const idx = Math.min(peaks.length - 1, Math.floor((i / cols) * peaks.length));
+    top[i] = peaks[idx];
+  }
+  g.beginPath();
+  for (let i = 0; i <= cols; i += 1) {
+    const x = x0 + ((x1 - x0) * i) / cols;
+    const y = mid - top[i] * halfH;
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  for (let i = cols; i >= 0; i -= 1) {
+    const x = x0 + ((x1 - x0) * i) / cols;
+    g.lineTo(x, mid + top[i] * halfH);
+  }
+  g.closePath();
+  g.fillStyle = `rgba(${rgb},${fillAlpha})`;
+  g.fill();
+  g.beginPath();
+  for (let i = 0; i <= cols; i += 1) {
+    const x = x0 + ((x1 - x0) * i) / cols;
+    const y = mid - top[i] * halfH;
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.strokeStyle = `rgba(${rgb},${strokeAlpha})`;
+  g.lineWidth = 1.5;
+  g.lineJoin = 'round';
+  g.stroke();
+}
+
+function renderDubWave(dt) {
+  const canvas = $('#dub-wave-canvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(260, Math.round(rect.width || 640));
+  const cssH = Math.max(78, Math.round(rect.height || 104));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const pxW = Math.round(cssW * dpr);
+  const pxH = Math.round(cssH * dpr);
+  if (canvas.width !== pxW || canvas.height !== pxH) {
+    canvas.width = pxW;
+    canvas.height = pxH;
+  }
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, cssW, cssH);
+
+  const cue = (dt && dt.ownCues && dt.ownCues[dt.currentIndex]) || {};
+  const lineDur = Math.max(0.4, (Number(cue.end) || 0) - (Number(cue.start) || 0) || 1);
+  const wave = dt && dt.wave;
+  const ctxSec = DUB_WAVE_CONTEXT_SEC;
+  const total = lineDur + ctxSec * 2;
+  const padX = 10;
+  const padTop = 8;
+  const padBottom = 19;
+  const W = cssW - padX * 2;
+  const H = cssH - padTop - padBottom;
+  const mid = padTop + H / 2;
+  const halfH = H / 2 - 2;
+  const xOf = (t) => padX + ((t + ctxSec) / total) * W;
+
+  // Фон и окно реплики (от 0 до длительности)
+  g.fillStyle = 'rgba(255,255,255,0.025)';
+  g.fillRect(padX, padTop, W, H);
+  const xStart = xOf(0);
+  const xEnd = xOf(lineDur);
+  g.fillStyle = 'rgba(255,255,255,0.05)';
+  g.fillRect(xStart, padTop, Math.max(1, xEnd - xStart), H);
+
+  // Базовая линия и границы окна
+  g.strokeStyle = 'rgba(255,255,255,0.14)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(padX, Math.round(mid) + 0.5);
+  g.lineTo(padX + W, Math.round(mid) + 0.5);
+  g.stroke();
+  g.setLineDash([4, 4]);
+  g.strokeStyle = 'rgba(255,255,255,0.22)';
+  for (const t of [0, lineDur]) {
+    const x = Math.round(xOf(t)) + 0.5;
+    g.beginPath();
+    g.moveTo(x, padTop);
+    g.lineTo(x, padTop + H);
+    g.stroke();
+  }
+  g.setLineDash([]);
+
+  // Оригинал — розовый
+  if (wave && wave.orig) {
+    const origDur = Math.min(wave.orig.duration, lineDur);
+    drawWaveShape(g, wave.orig.peaks, Math.max(padX, xOf(0)), Math.min(padX + W, xOf(origDur)), mid, halfH, '255,143,177', 0.24, 0.9);
+  }
+  // Твой дубль — мятный, со сдвигом
+  if (wave && wave.dub) {
+    const shift = (Number(dt.shiftMs) || 0) / 1000;
+    const d0 = shift;
+    const d1 = shift + wave.dub.duration;
+    const v0 = Math.max(-ctxSec, d0);
+    const v1 = Math.min(lineDur + ctxSec, d1);
+    if (v1 > v0) {
+      const peaks = wave.dub.peaks;
+      const from = Math.max(0, Math.floor(((v0 - d0) / wave.dub.duration) * peaks.length));
+      const to = Math.min(peaks.length, Math.max(from + 1, Math.ceil(((v1 - d0) / wave.dub.duration) * peaks.length)));
+      drawWaveShape(g, peaks.subarray(from, to), xOf(v0), xOf(v1), mid, halfH, '62,224,196', 0.22, 0.95);
+    }
+  }
+
+  // Подписи времени
+  g.font = '700 10px Manrope, "Segoe UI", sans-serif';
+  g.fillStyle = 'rgba(174,166,200,0.85)';
+  g.textBaseline = 'top';
+  g.textAlign = 'left';
+  g.fillText(`−${ctxSec.toFixed(0)} с`, padX, cssH - padBottom + 4);
+  g.textAlign = 'center';
+  g.fillText('0.0', xOf(0), cssH - padBottom + 4);
+  g.fillText(`${lineDur.toFixed(1).replace('.', ',')} с`, xOf(lineDur), cssH - padBottom + 4);
+  g.textAlign = 'right';
+  g.fillText(`+${ctxSec.toFixed(0)} с`, padX + W, cssH - padBottom + 4);
+
+  if (!wave || wave.state === 'loading') {
+    g.fillStyle = 'rgba(174,166,200,0.75)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 11px Manrope, "Segoe UI", sans-serif';
+    g.fillText('Строим волну…', padX + W / 2, mid - halfH * 0.55);
+  } else if (wave.state === 'error') {
+    g.fillStyle = 'rgba(255,143,177,0.85)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 11px Manrope, "Segoe UI", sans-serif';
+    g.fillText('Не удалось разобрать звук для сравнения', padX + W / 2, mid - halfH * 0.55);
+  }
+}
+
+async function setupDubReviewWave(dt) {
+  if (!dt || state.dubTake !== dt) return;
+  const cue = dt.ownCues[dt.currentIndex];
+  const blob = dt.recordedBlob;
+  if (!cue || !blob) {
+    renderDubMatch(dt);
+    renderDubWave(dt);
+    return;
+  }
+  if (dt.wave && dt.wave.blob === blob && dt.wave.state === 'ready') {
+    renderDubMatch(dt);
+    renderDubWave(dt);
+    return;
+  }
+  const token = (dt.waveToken || 0) + 1;
+  dt.waveToken = token;
+  const wave = { state: 'loading', orig: null, dub: null, blob };
+  dt.wave = wave;
+  renderDubMatch(dt);
+  renderDubWave(dt);
+  const ctx = getStudioAudioContext();
+  if (!ctx) {
+    wave.state = 'error';
+    renderDubMatch(dt);
+    renderDubWave(dt);
+    return;
+  }
+  const origPromise = cue.audioUrl
+    ? fetch(cue.audioUrl)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('orig fetch'))))
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((buf) => buildWaveAnalysis(buf))
+      .catch(() => null)
+    : Promise.resolve(null);
+  const dubPromise = blob.arrayBuffer()
+    .then((ab) => ctx.decodeAudioData(ab))
+    .then((buf) => buildWaveAnalysis(buf))
+    .catch(() => null);
+  try {
+    const [orig, dub] = await Promise.all([origPromise, dubPromise]);
+    if (state.dubTake !== dt || dt.aborted || dt.waveToken !== token || dt.wave !== wave) return;
+    wave.orig = orig || null;
+    wave.dub = dub || null;
+    wave.state = dub ? 'ready' : 'error';
+    renderDubMatch(dt);
+    renderDubWave(dt);
+  } catch (err) {
+    if (state.dubTake !== dt || dt.aborted || dt.waveToken !== token || dt.wave !== wave) return;
+    wave.state = 'error';
+    renderDubMatch(dt);
+    renderDubWave(dt);
+  }
 }
 
 function renderDubFinishOverlay(dt) {
@@ -1713,6 +2193,10 @@ function startDubLineRecording(origin) {
     stopDubLineRecording(dt);
     return;
   }
+  if (dt.phase === 'prep') {
+    cancelDubLinePrep(dt);
+    return;
+  }
   if (dt.phase !== 'line') return;
   const cue = dt.ownCues[dt.currentIndex];
   if (!cue) return;
@@ -1720,22 +2204,45 @@ function startDubLineRecording(origin) {
   abortDubRecording(dt);
   dt.attempt += 1;
   const attempt = dt.attempt;
-  dt.phase = 'recording';
+  dt.phase = 'prep';
+  dt.overlayKind = 'line';
   dt.recHoldOrigin = origin || null;
   dt.pendingStop = false;
-  const nowMs = Date.now();
-  dt.recordingStartMs = nowMs;
-  dt.recStartedAt = nowMs;
-  dt.recStartedPerf = performance.now();
-  dt.chunks = [];
+  dt.recordingStartMs = Date.now();
+  dt.recStartedAt = dt.recordingStartMs;
+  dt.shiftMs = 0;
+  dt.wave = null;
+  dt.waveToken = (dt.waveToken || 0) + 1;
   dt.recordedBlob = null;
   dt.recordedDuration = 0;
   if (dt.previewUrl) {
     try { URL.revokeObjectURL(dt.previewUrl); } catch (err) { /* noop */ }
     dt.previewUrl = null;
   }
-  setStatePill('ПОДГОТОВКА', '');
+  setStatePill('ПРИГОТОВЬСЯ', '');
+  // Микрофон готовим уже во время секундной паузы.
+  if (!(state.mic.status === 'ready' && state.mic.stream && state.mic.stream.active)) {
+    ensureMic().catch(() => {});
+  }
+  renderDubLinePrepOverlay(dt, cue);
   renderDubCuesList(dt);
+  dt.prepTimer = setTimeout(() => {
+    dt.prepTimer = null;
+    if (state.dubTake !== dt || dt.aborted || dt.phase !== 'prep' || dt.attempt !== attempt) return;
+    beginDubLineCapture(dt, attempt, cue);
+  }, STUDIO_PREP_MS);
+}
+
+function beginDubLineCapture(dt, attempt, cue) {
+  if (!dt || state.dubTake !== dt || dt.aborted || dt.phase !== 'prep' || dt.attempt !== attempt) return;
+  dt.phase = 'recording';
+  const nowMs = Date.now();
+  dt.recStartedAt = nowMs;
+  dt.recStartedPerf = performance.now();
+  dt.chunks = [];
+  dt.recordedBlob = null;
+  dt.recordedDuration = 0;
+  setStatePill('ПОДГОТОВКА', '');
 
   const startWithStream = () => {
     if (state.dubTake !== dt || dt.aborted || dt.phase !== 'recording' || dt.attempt !== attempt) return;
@@ -1782,8 +2289,11 @@ function startDubLineRecording(origin) {
     dt.recStartedPerf = performance.now();
     const overlay = $('#studio-overlay');
     if (overlay) {
+      // Скрываем мгновенно и очищаем: иначе карточка «Приготовься» на долю секунды
+      // проявляется поверх субтитров записи.
       overlay.classList.add('hidden');
       overlay.classList.remove('line-ready', 'ready', 'dim', 'clear');
+      overlay.innerHTML = '';
     }
     restartDubLineVideo(dt);
     const lineVideo = dubLineVideoEl();
@@ -1895,6 +2405,9 @@ function onDubRecorderStopped(dt, attempt) {
   }
   dt.recordedBlob = blob;
   dt.recMime = mime;
+  dt.shiftMs = 0;
+  dt.wave = null;
+  dt.waveToken = (dt.waveToken || 0) + 1;
   dt.phase = 'review';
   dt.overlayKind = 'review';
   if (dt.previewUrl) {
@@ -1942,6 +2455,7 @@ async function uploadDubTake(dt) {
     const form = new FormData();
     form.append('playerId', state.playerId);
     form.append('token', dt.token);
+    form.append('shiftMs', String(Math.round(Number(dt.shiftMs) || 0)));
     const isOgg = /ogg/i.test(dt.recMime || '');
     form.append('track', dt.recordedBlob, `${cue.id}.${isOgg ? 'ogg' : 'webm'}`);
     const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/dub/lines/${encodeURIComponent(cue.id)}/take`, { method: 'POST', body: form });
@@ -2066,6 +2580,10 @@ function onSceneMixing(payload) {
 
 /* --------------------------------------------------- ручное управление записью */
 const STUDIO_HOLD_MS = 380;
+const STUDIO_PREP_MS = 1000;
+const DUB_SHIFT_STEP_MS = 25;
+const DUB_SHIFT_LIMIT_MS = 1000;
+const DUB_WAVE_CONTEXT_SEC = 1.0;
 
 function isRecordKeyEvent(event) {
   if (!event) return false;
@@ -2106,6 +2624,7 @@ function handleStudioKeyDown(event) {
   if (state.dubTake) {
     const dt = state.dubTake;
     if (dt.phase === 'line') startDubLineRecording('key');
+    else if (dt.phase === 'prep') cancelDubLinePrep(dt);
     else if (dt.phase === 'recording') stopDubLineRecording(dt);
     return;
   }
@@ -2113,6 +2632,12 @@ function handleStudioKeyDown(event) {
   const take = state.take;
   if (take.phase === 'ready') {
     beginManualRecording('key');
+  } else if (take.phase === 'starting' && take.prepTimer) {
+    clearTimeout(take.prepTimer);
+    take.prepTimer = null;
+    take.phase = 'ready';
+    take.pendingHold = null;
+    renderReadyOverlay(take);
   } else if (take.phase === 'recording') {
     stopRecording(take);
   } else if (take.phase === 'review') {
@@ -2174,6 +2699,9 @@ function handleStudioOverlayClick(event) {
       else if (name === 'rerecord') rerecordDubLine(dt);
       else if (name === 'send') uploadDubTake(dt);
       else if (name === 'finish') finishDubTake(dt);
+      else if (name === 'cancel-prep') cancelDubLinePrep(dt);
+      else if (name === 'shift') adjustDubShift(dt, Number(actionEl.dataset.shift) || 0);
+      else if (name === 'shift-reset') adjustDubShift(dt, 0, true);
       return;
     }
     const recBtn = event.target.closest && event.target.closest('#dub-record-btn');
@@ -2717,6 +3245,10 @@ function initStudioEvents() {
   window.addEventListener('pointercancel', () => handleHoldRelease('pointer'));
   window.addEventListener('keydown', handleStudioKeyDown);
   window.addEventListener('keyup', handleStudioKeyUp);
+  window.addEventListener('resize', () => {
+    const dt = state.dubTake;
+    if (dt && dt.phase === 'review' && dt.wave) renderDubWave(dt);
+  });
   window.addEventListener('blur', () => {
     handleHoldRelease('pointer');
     handleHoldRelease('key');
